@@ -8,6 +8,13 @@
       "when": 1795963879750,
       "tag": "0000_luxuriant_jane_foster",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1795972628284,
+      "tag": "0001_brave_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

@@ -114,11 +114,20 @@ export default function BookingSayaPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      <Link href={`/booking-saya/${item.id}`}>
-                        <Button size="sm" variant="outline" className="h-8">
-                          <Printer className="w-4 h-4 mr-1" /> Bukti
-                        </Button>
-                      </Link>
+                      {item.status !== "dibatalkan" && (
+                        <Link href={`/booking-saya/${item.id}`}>
+                          <Button size="sm" variant="outline" className="h-8">
+                            <Printer className="w-4 h-4 mr-1" /> Details
+                          </Button>
+                        </Link>
+                      )}
+                      {item.status === "menunggu_pembayaran" && (
+                        <Link href={`/pembayaran/${item.id}`}>
+                          <Button size="sm" variant="default" className="h-8">
+                            <Printer className="w-4 h-4 mr-1" /> Bayar
+                          </Button>
+                        </Link>
+                      )}
 
                       {item.status === "menunggu_pembayaran" && (
                         <Button

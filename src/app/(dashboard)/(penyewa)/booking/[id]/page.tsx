@@ -147,7 +147,7 @@ export default function FormBookingPage({
             toast.success(
               `Booking Berhasil! Total: Rp ${res.data.total.toLocaleString("id-ID")}`,
             );
-            router.push("/booking-saya");
+            router.push(`/pembayaran/${res.data.bookingId}`);
           } else {
             toast.error(res.error);
           }

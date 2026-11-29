@@ -16,9 +16,12 @@ import { relations } from "drizzle-orm";
 export const roleValues = ["penyewa", "petugas", "admin"] as const;
 export const statusLapanganValues = ["aktif", "nonaktif"] as const;
 export const tipeHariValues = ["weekday", "weekend"] as const;
+
 export const statusBookingValues = [
   "menunggu_pembayaran",
   "dibayar",
+  "datang",
+  "tidak_datang",
   "selesai",
   "dibatalkan",
 ] as const;

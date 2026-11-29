@@ -7,7 +7,7 @@ const SECRET_KEY = new TextEncoder().encode(
 );
 
 const roleRoutes: Record<string, string[]> = {
-  penyewa: ["/lapangan", "/booking-saya", "/booking"],
+  penyewa: ["/lapangan", "/booking-saya", "/booking", "/pembayaran"],
   petugas: ["/buat-booking", "/daftar-booking", "/scan-qr"],
   admin: [
     "/jenis-lapangan",

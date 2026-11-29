@@ -1,0 +1,1 @@
+ALTER TABLE `booking` MODIFY COLUMN `status` enum('menunggu_pembayaran','dibayar','datang','tidak_datang','selesai','dibatalkan') NOT NULL DEFAULT 'menunggu_pembayaran';
