@@ -1,46 +1,27 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
-  getLapanganAction, 
-  getJenisLapanganAction, 
-  createLapanganAction, 
-  deleteLapanganAction,
-  getAllLapanganAktifAction // Pastikan ini di-import
-} from '@/actions/lapangan.action';
+import { getLapanganAction, getAllLapanganAktifAction, createLapanganAction, deleteLapanganAction } from '@/actions/lapangan.action';
+import { ActionResponse } from '@/types/api';
 
 export function useLapangan() {
   return useQuery({ queryKey: ['lapangan'], queryFn: getLapanganAction });
 }
 
-export function useJenisLapangan() {
-  return useQuery({ queryKey: ['jenis-lapangan'], queryFn: getJenisLapanganAction });
+export function useAllLapanganAktif() {
+  return useQuery({ queryKey: ['lapangan-aktif'], queryFn: getAllLapanganAktifAction });
 }
 
 export function useCreateLapangan() {
-  const queryClient = useQueryClient();
-  return useMutation({
+  const qc = useQueryClient();
+  return useMutation<ActionResponse<null>, Error, FormData>({
     mutationFn: createLapanganAction,
-    onSuccess: (data) => {
-      if (data.success) queryClient.invalidateQueries({ queryKey: ['lapangan'] });
-    },
+    onSuccess: (res) => { if (res.success) qc.invalidateQueries({ queryKey: ['lapangan'] }); },
   });
 }
 
 export function useDeleteLapangan() {
-  const queryClient = useQueryClient();
-  return useMutation({
+  const qc = useQueryClient();
+  return useMutation<ActionResponse<null>, Error, number>({
     mutationFn: deleteLapanganAction,
-    onSuccess: (data) => {
-      if (data.success) queryClient.invalidateQueries({ queryKey: ['lapangan'] });
-    },
-  });
-}
-
-// ==========================================
-// PASTIKAN HOOK INI DIEKSPORT UNTUK PENYEWA
-// ==========================================
-export function useAllLapanganAktif() {
-  return useQuery({ 
-    queryKey: ['lapangan-aktif'], 
-    queryFn: getAllLapanganAktifAction 
+    onSuccess: (res) => { if (res.success) qc.invalidateQueries({ queryKey: ['lapangan'] }); },
   });
 }

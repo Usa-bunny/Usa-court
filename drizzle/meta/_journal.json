@@ -1,1 +1,13 @@
-{"version":"7","dialect":"mysql","entries":[]}
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1795963879750,
+      "tag": "0000_luxuriant_jane_foster",
+      "breakpoints": true
+    }
+  ]
+}

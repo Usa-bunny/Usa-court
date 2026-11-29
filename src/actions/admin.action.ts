@@ -1,84 +1,75 @@
 'use server';
 
 import { db } from '@/db';
-import { booking, lapangan, users, auditLog } from '@/db/schema';
-import { eq, and, gte, lte, inArray, desc, sql } from 'drizzle-orm';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
-import { revalidatePath } from 'next/cache';
+import { auditLog, booking, users } from '@/db/schema';
+import { and, between, eq, desc, sql } from 'drizzle-orm';
+import { getSessionUser } from '@/lib/session';
+import { ActionResponse } from '@/types/api';
 
-const SECRET_KEY = new TextEncoder().encode(process.env.JWT_SECRET || 'rahasia-super-aman-123');
-
-// Helper untuk Admin
-async function getAdminUser() {
-  const token = (await cookies()).get('session')?.value;
-  if (!token) throw new Error('Tidak ada sesi login');
-  const { payload } = await jwtVerify(token, SECRET_KEY);
-  return { id: payload.id as number, role: payload.role as string };
-}
-
-// ==================== REKAP PENDAPATAN ====================
-
-export async function getRekapPendapatanAction(startDate: string, endDate: string) {
-  // Hitung total pendapatan per lapangan pada rentang tanggal tertentu
-  // Hanya hitung yang statusnya 'dibayar' atau 'selesai'
-  const data = await db.select({
-    lapangan_id: lapangan.id,
-    nama_lapangan: lapangan.nama,
+export async function getRekapPendapatan(startDate: string, endDate: string) {
+  return await db.select({
+    lapangan_id: booking.lapangan_id,
     total_pendapatan: sql<number>`SUM(${booking.total_biaya})`.mapWith(Number),
-    jumlah_booking: sql<number>`COUNT(${booking.id})`.mapWith(Number),
   })
   .from(booking)
-  .innerJoin(lapangan, eq(booking.lapangan_id, lapangan.id))
   .where(
     and(
-      inArray(booking.status, ['dibayar', 'selesai']),
-      gte(booking.tanggal, startDate),
-      lte(booking.tanggal, endDate)
+      between(booking.tanggal, startDate, endDate),
+      eq(booking.status, 'selesai')
     )
   )
-  .groupBy(lapangan.id, lapangan.nama);
-
-  return data;
+  .groupBy(booking.lapangan_id);
 }
 
-export async function logExportAction() {
+export async function getAuditLogsPaginated(page: number, limit: number) {
+  const offset = (page - 1) * limit;
+  const data = await db.select({
+    id: auditLog.id,
+    user: users.username,
+    aksi: auditLog.aksi,
+    waktu: auditLog.waktu,
+  })
+  .from(auditLog)
+  .innerJoin(users, eq(auditLog.user_id, users.id))
+  .orderBy(desc(auditLog.waktu))
+  .limit(limit)
+  .offset(offset);
+
+  const [count] = await db.select({ count: sql<number>`count(*)` }).from(auditLog);
+  
+  return { data, totalPages: Math.ceil(Number(count.count) / limit) };
+}
+
+export async function getRekapPendapatanAction(startDate: string, endDate: string) {
   try {
-    const admin = await getAdminUser();
-    await db.insert(auditLog).values({
-      user_id: admin.id,
-      aksi: 'ekspor',
-    });
-    return { success: true };
-  } catch (error) {
-    return { error: 'Gagal mencatat log ekspor' };
+    const user = await getSessionUser();
+    if (user.role !== 'admin') return { success: false, error: 'Akses ditolak' };
+    
+    const data = await getRekapPendapatan(startDate, endDate);
+    return { success: true, data };
+  } catch {
+    return { success: false, error: 'Gagal mengambil rekap' };
   }
 }
 
-// ==================== AUDIT LOG ====================
-
 export async function getAuditLogsPaginatedAction(params: { page: number; limit: number }) {
-  const offset = (params.page - 1) * params.limit;
+  try {
+    const user = await getSessionUser();
+    if (user.role !== 'admin') return { success: false, error: 'Akses ditolak' };
 
-  const data = await db.select({
-    id: auditLog.id,
-    waktu: auditLog.waktu,
-    username: users.username,
-    role: users.role,
-    aksi: auditLog.aksi,
-    booking_id: auditLog.booking_id,
-  })
-  .from(auditLog)
-  .leftJoin(users, eq(auditLog.user_id, users.id))
-  .orderBy(desc(auditLog.waktu))
-  .limit(params.limit)
-  .offset(offset);
+    const data = await getAuditLogsPaginated(params.page, params.limit);
+    return { success: true, data };
+  } catch {
+    return { success: false, error: 'Gagal mengambil audit log' };
+  }
+}
 
-  const [countResult] = await db.select({ count: sql<number>`count(*)` }).from(auditLog);
-
-  return {
-    data,
-    totalPages: Math.ceil(Number(countResult.count) / params.limit),
-    totalData: Number(countResult.count),
-  };
+export async function logExportAction(): Promise<ActionResponse<null>> {
+  try {
+    const user = await getSessionUser();
+    await db.insert(auditLog).values({ user_id: user.id, aksi: 'ekspor' });
+    return { success: true, data: null };
+  } catch {
+    return { success: false, error: 'Gagal mencatat log ekspor' };
+  }
 }

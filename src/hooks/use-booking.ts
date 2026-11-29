@@ -1,45 +1,65 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
-  createBookingAction, getBookingsPaginatedAction, updateBookingStatusAction, 
-  getMyBookingsAction, cancelBookingAction, 
+  createBookingAction, 
+  getBookingsPaginatedAction, 
+  updateBookingStatusAction, 
+  getMyBookingsAction, 
+  cancelBookingAction, 
   getPenyewaListAction,
   createBookingByPetugasAction
 } from '@/actions/booking.action';
+import { ActionResponse } from '@/types/api';
 
 export function useBookings(params: { page: number; limit: number; search?: string; status?: string; tanggal?: string }) {
-  return useQuery({ queryKey: ['bookings', params], queryFn: () => getBookingsPaginatedAction(params) });
+  return useQuery({ 
+    queryKey: ['bookings', params], 
+    queryFn: () => getBookingsPaginatedAction(params) 
+  });
 }
+
 export function useMyBookings() {
-  return useQuery({ queryKey: ['my-bookings'], queryFn: getMyBookingsAction });
+  return useQuery({ 
+    queryKey: ['my-bookings'], 
+    queryFn: getMyBookingsAction 
+  });
 }
+
 export function useCreateBooking() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useMutation<ActionResponse<{ bookingId: number; total: number }>, Error, Parameters<typeof createBookingAction>[0]>({
     mutationFn: createBookingAction,
-    onSuccess: (data) => {
-      if (data.success) {
+    onSuccess: (res) => {
+      if (res.success) {
         queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
         queryClient.invalidateQueries({ queryKey: ['jadwal-terisi'] });
       }
     },
   });
 }
+
 export function useCancelBooking() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useMutation<ActionResponse<null>, Error, number>({
     mutationFn: cancelBookingAction,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['jadwal-terisi'] });
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+        queryClient.invalidateQueries({ queryKey: ['jadwal-terisi'] });
+      }
     },
   });
 }
+
 export function useUpdateBookingStatus() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, status, userId }: { id: number; status: 'dibayar' | 'dibatalkan' | 'selesai'; userId: number }) =>
-      updateBookingStatusAction(id, status, userId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bookings'] }),
+  return useMutation<ActionResponse<null>, Error, { id: number; status: 'dibayar' | 'dibatalkan' | 'selesai' }>({
+    mutationFn: ({ id, status }) => updateBookingStatusAction(id, status),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+      }
+    },
   });
 }
 
@@ -52,10 +72,10 @@ export function usePenyewaList() {
 
 export function useCreateBookingByPetugas() {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useMutation<ActionResponse<{ bookingId: number; total: number }>, Error, Parameters<typeof createBookingByPetugasAction>[0]>({
     mutationFn: createBookingByPetugasAction,
-    onSuccess: (data) => {
-      if (data.success) {
+    onSuccess: (res) => {
+      if (res.success) {
         queryClient.invalidateQueries({ queryKey: ['bookings'] });
         queryClient.invalidateQueries({ queryKey: ['jadwal-terisi'] });
       }

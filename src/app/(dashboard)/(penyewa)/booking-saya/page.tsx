@@ -1,47 +1,64 @@
-'use client';
+"use client";
 
-import { useMyBookings, useCancelBooking } from '@/hooks/use-booking';
-import { PageHeader } from '@/components/shared/page-header';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { format, parseISO } from 'date-fns';
-import { id as localeId } from 'date-fns/locale';
-import Link from 'next/link';
-import { Printer, XCircle } from 'lucide-react';
+import { useState } from "react";
+import Link from "next/link";
+import { useMyBookings, useCancelBooking } from "@/hooks/use-booking";
+import { PageHeader } from "@/components/shared/page-header";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { format, parseISO } from "date-fns";
+import { id as localeId } from "date-fns/locale";
+import { Printer, XCircle } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 export default function BookingSayaPage() {
-  const { data: bookings, isLoading } = useMyBookings();
+  const { data: res, isLoading } = useMyBookings();
   const { mutate: cancelBooking, isPending } = useCancelBooking();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  const handleCancel = (id: number) => {
-    if (confirm('Apakah Anda yakin ingin membatalkan booking ini?')) {
-      cancelBooking(id, {
-        onSuccess: (res) => {
-          if (res.error) alert(res.error);
+  const bookings = res?.success ? res.data : [];
+
+  const handleCancelClick = (id: number) => setSelectedId(id);
+
+  const confirmCancel = () => {
+    if (!selectedId) return;
+
+    cancelBooking(selectedId, {
+      onSuccess: (result) => {
+        if (result.success) {
+          toast.success("Booking berhasil dibatalkan");
+          setSelectedId(null);
+        } else {
+          toast.error(result.error);
         }
-      });
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'menunggu_pembayaran': return <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-300">Menunggu Bayar</Badge>;
-      case 'dibayar': return <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-300">Dibayar</Badge>;
-      case 'selesai': return <Badge variant="outline" className="bg-green-100 text-green-800 border-green-300">Selesai</Badge>;
-      case 'dibatalkan': return <Badge variant="outline" className="bg-red-100 text-red-800 border-red-300">Dibatalkan</Badge>;
-      default: return <Badge>{status}</Badge>;
-    }
+      },
+    });
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader 
-        title="Booking Saya" 
-        description="Lihat riwayat, cetak bukti, atau batalkan booking yang belum dibayar."
+      <PageHeader
+        title="Booking Saya"
+        description="Lihat riwayat, cetak bukti, atau batalkan booking."
       />
 
-      <div className="bg-white rounded-lg border overflow-hidden">
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -50,41 +67,65 @@ export default function BookingSayaPage() {
               <TableHead>Tanggal & Jam</TableHead>
               <TableHead>Total</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Aksi</TableHead>
+              <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8">Memuat data...</TableCell></TableRow>
+              <TableRow>
+                <TableCell colSpan={6} className="text-center py-8">
+                  Memuat data...
+                </TableCell>
+              </TableRow>
             ) : bookings?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8">Belum ada booking.</TableCell></TableRow>
+              <TableRow>
+                <TableCell
+                  colSpan={6}
+                  className="text-center py-8 text-muted-foreground"
+                >
+                  Belum ada booking.
+                </TableCell>
+              </TableRow>
             ) : (
               bookings?.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell className="font-medium">BK-{item.id.toString().padStart(4, '0')}</TableCell>
+                  <TableCell className="font-medium">
+                    BK-{item.id.toString().padStart(4, "0")}
+                  </TableCell>
                   <TableCell>{item.lapangan}</TableCell>
                   <TableCell>
                     <div className="text-sm">
-                      <p>{format(parseISO(item.tanggal), 'dd MMM yyyy', { locale: localeId })}</p>
-                      <p className="text-muted-foreground">{item.jam_mulai.substring(0,5)} - {item.jam_selesai.substring(0,5)}</p>
+                      <p className="font-medium">
+                        {format(parseISO(item.tanggal), "dd MMM yyyy", {
+                          locale: localeId,
+                        })}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {item.jam_mulai.substring(0, 5)} -{" "}
+                        {item.jam_selesai.substring(0, 5)}
+                      </p>
                     </div>
                   </TableCell>
-                  <TableCell>Rp {Number(item.total_biaya).toLocaleString('id-ID')}</TableCell>
-                  <TableCell>{getStatusBadge(item.status)}</TableCell>
                   <TableCell>
-                    <div className="flex gap-2">
+                    Rp {Number(item.total_biaya).toLocaleString("id-ID")}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={item.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
                       <Link href={`/booking-saya/${item.id}`}>
-                        <Button size="sm" variant="outline">
+                        <Button size="sm" variant="outline" className="h-8">
                           <Printer className="w-4 h-4 mr-1" /> Bukti
                         </Button>
                       </Link>
-                      
-                      {item.status === 'menunggu_pembayaran' && (
-                        <Button 
-                          size="sm" 
-                          variant="destructive" 
-                          onClick={() => handleCancel(item.id)}
-                          disabled={isPending}
+
+                      {item.status === "menunggu_pembayaran" && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-8"
+                          onClick={() => handleCancelClick(item.id)}
                         >
                           <XCircle className="w-4 h-4 mr-1" /> Batalkan
                         </Button>
@@ -97,6 +138,33 @@ export default function BookingSayaPage() {
           </TableBody>
         </Table>
       </div>
+
+      <Dialog
+        open={!!selectedId}
+        onOpenChange={(open) => !open && setSelectedId(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Batalkan Booking?</DialogTitle>
+            <DialogDescription>
+              Tindakan ini tidak dapat dikembalikan. Anda yakin ingin
+              membatalkan jadwal bermain ini?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedId(null)}>
+              Kembali
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmCancel}
+              disabled={isPending}
+            >
+              {isPending ? "Memproses..." : "Ya, Batalkan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

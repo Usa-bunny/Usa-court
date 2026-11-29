@@ -1,0 +1,41 @@
+import { db } from '@/db';
+import { lapangan, jenisLapangan } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+
+export async function getLapangan() {
+  return await db.select({
+    id: lapangan.id,
+    nama: lapangan.nama,
+    jenis_id: lapangan.jenis_id,
+    jenis_nama: jenisLapangan.nama,
+    gambar: lapangan.gambar,
+    jam_buka: lapangan.jam_buka,
+    jam_tutup: lapangan.jam_tutup,
+    jam_mulai_lampu: lapangan.jam_mulai_lampu,
+    status: lapangan.status,
+  })
+  .from(lapangan)
+  .leftJoin(jenisLapangan, eq(lapangan.jenis_id, jenisLapangan.id));
+}
+
+export async function getAllLapanganAktif() {
+  return await db.select({
+    id: lapangan.id,
+    nama: lapangan.nama,
+    jenis_nama: jenisLapangan.nama,
+    gambar: lapangan.gambar,
+    jam_buka: lapangan.jam_buka,
+    jam_tutup: lapangan.jam_tutup,
+  })
+  .from(lapangan)
+  .innerJoin(jenisLapangan, eq(lapangan.jenis_id, jenisLapangan.id))
+  .where(eq(lapangan.status, 'aktif'));
+}
+
+export async function createLapangan(data: typeof lapangan.$inferInsert) {
+  await db.insert(lapangan).values(data);
+}
+
+export async function deleteLapangan(id: number) {
+  await db.delete(lapangan).where(eq(lapangan.id, id));
+}

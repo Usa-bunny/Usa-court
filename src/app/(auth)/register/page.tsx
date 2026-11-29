@@ -29,14 +29,15 @@ export default function RegisterPage() {
     const formData = new FormData(e.currentTarget);
     const result = await registerAction(formData);
 
-    if (result.error) {
+    if (!result.success) {
       setError(result.error);
       setIsLoading(false);
-    } else if (result.success) {
-      setSuccess(true);
-      setIsLoading(false);
-      setTimeout(() => router.push("/login"), 2000);
+      return;
     }
+
+    setSuccess(true);
+    setIsLoading(false);
+    setTimeout(() => router.push("/login"), 2000);
   };
 
   return (
@@ -44,9 +45,7 @@ export default function RegisterPage() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Buat akun penyewa</CardTitle>
-          <CardDescription>
-            Daftar untuk mulai memesan lapangan.
-          </CardDescription>
+          <CardDescription>Daftar untuk mulai memesan lapangan.</CardDescription>
         </CardHeader>
         <CardContent>
           {success ? (
@@ -63,32 +62,17 @@ export default function RegisterPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="nama">Nama lengkap</Label>
-                <Input
-                  id="nama"
-                  name="nama"
-                  placeholder="Contoh: Penyewa Satu"
-                  required
-                />
+                <Input id="nama" name="nama" placeholder="Contoh: Penyewa Satu" required />
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  name="username"
-                  placeholder="Buat username unik"
-                  required
-                />
+                <Input id="username" name="username" placeholder="Buat username unik" required />
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="no_hp">Nomor HP</Label>
-                <Input
-                  id="no_hp"
-                  name="no_hp"
-                  placeholder="08xxxxxxxxx"
-                  required
-                />
+                <Input id="no_hp" name="no_hp" placeholder="08xxxxxxxxx" required />
               </div>
 
               <div className="space-y-2">
@@ -98,12 +82,7 @@ export default function RegisterPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="confirm_password">Konfirmasi password</Label>
-                <Input
-                  id="confirm_password"
-                  name="confirm_password"
-                  type="password"
-                  required
-                />
+                <Input id="confirm_password" name="confirm_password" type="password" required />
               </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>

@@ -28,16 +28,18 @@ export default function LoginPage() {
     const formData = new FormData(e.currentTarget);
     const result = await loginAction(formData);
 
-    if (result.error) {
+    if (!result.success) {
       setError(result.error);
       setIsLoading(false);
-    } else if (result.success) {
-      if (result.role === "admin") router.push("/dashboard/admin");
-      else if (result.role === "petugas") router.push("/dashboard/petugas");
-      else router.push("/dashboard/penyewa");
-
-      router.refresh();
+      return;
     }
+
+    const role = result.data.role;
+    if (role === "admin") router.push("/jenis-lapangan");
+    else if (role === "petugas") router.push("/daftar-booking");
+    else router.push("/lapangan");
+
+    router.refresh();
   };
 
   return (
@@ -45,9 +47,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Selamat datang kembali</CardTitle>
-          <CardDescription>
-            Masuk sesuai akun dan hak akses Anda.
-          </CardDescription>
+          <CardDescription>Masuk sesuai akun dan hak akses Anda.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -59,23 +59,12 @@ export default function LoginPage() {
 
             <div className="space-y-2">
               <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                name="username"
-                placeholder="Masukkan username"
-                required
-              />
+              <Input id="username" name="username" placeholder="Masukkan username" required />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="••••••••"
-                required
-              />
+              <Input id="password" name="password" type="password" placeholder="••••••••" required />
             </div>
 
             <Button type="submit" className="w-full" disabled={isLoading}>

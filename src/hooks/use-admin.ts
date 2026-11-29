@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { getRekapPendapatanAction, getAuditLogsPaginatedAction, logExportAction } from '@/actions/admin.action';
+import { ActionResponse } from '@/types/api';
 
 export function useRekapPendapatan(startDate: string, endDate: string) {
   return useQuery({
@@ -17,7 +18,7 @@ export function useAuditLogs(page: number, limit: number) {
 }
 
 export function useLogExport() {
-  return useMutation({
+  return useMutation<ActionResponse<null>, Error, void>({
     mutationFn: logExportAction,
   });
 }

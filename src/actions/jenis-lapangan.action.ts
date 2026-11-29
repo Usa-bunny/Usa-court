@@ -1,53 +1,47 @@
 'use server';
 
-import { db } from '@/db';
-import { jenisLapangan, lapangan } from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { getJenisWithCount, createJenis, updateJenis, deleteJenis } from '@/services/jenis-lapangan.service';
+import { ActionResponse } from '@/types/api';
 
 export async function getJenisWithCountAction() {
-  const data = await db.select({
-    id: jenisLapangan.id,
-    nama: jenisLapangan.nama,
-    jumlah_lapangan: sql<number>`COUNT(${lapangan.id})`.mapWith(Number),
-  })
-  .from(jenisLapangan)
-  .leftJoin(lapangan, eq(jenisLapangan.id, lapangan.jenis_id))
-  .groupBy(jenisLapangan.id, jenisLapangan.nama);
-  
-  return data;
-}
-
-export async function createJenisAction(nama: string) {
   try {
-    await db.insert(jenisLapangan).values({ nama });
-    revalidatePath('/jenis-lapangan');
-    return { success: true };
-  } catch (error) {
-    return { error: 'Gagal menambah jenis lapangan.' };
+    const data = await getJenisWithCount();
+    return { success: true, data };
+  } catch {
+    return { success: false, error: 'Gagal mengambil data jenis lapangan' };
   }
 }
 
-export async function updateJenisAction(id: number, nama: string) {
+export async function createJenisAction(nama: string): Promise<ActionResponse<null>> {
   try {
-    await db.update(jenisLapangan).set({ nama }).where(eq(jenisLapangan.id, id));
+    await createJenis(nama);
     revalidatePath('/jenis-lapangan');
-    return { success: true };
-  } catch (error) {
-    return { error: 'Gagal mengubah jenis lapangan.' };
+    return { success: true, data: null };
+  } catch {
+    return { success: false, error: 'Gagal menambah jenis lapangan.' };
   }
 }
 
-export async function deleteJenisAction(id: number) {
+export async function updateJenisAction(id: number, nama: string): Promise<ActionResponse<null>> {
   try {
-    await db.delete(jenisLapangan).where(eq(jenisLapangan.id, id));
+    await updateJenis(id, nama);
     revalidatePath('/jenis-lapangan');
-    return { success: true };
+    return { success: true, data: null };
+  } catch {
+    return { success: false, error: 'Gagal mengubah jenis lapangan.' };
+  }
+}
+
+export async function deleteJenisAction(id: number): Promise<ActionResponse<null>> {
+  try {
+    await deleteJenis(id);
+    revalidatePath('/jenis-lapangan');
+    return { success: true, data: null };
   } catch (error: any) {
-    // Error code 1451 adalah MySQL Foreign Key Constraint
     if (error.code === 'ER_ROW_IS_REFERENCED_2') {
-      return { error: 'Jenis ini sedang digunakan oleh lapangan. Hapus/ubah lapangan terkait terlebih dahulu.' };
+      return { success: false, error: 'Jenis ini sedang digunakan oleh lapangan.' };
     }
-    return { error: 'Gagal menghapus jenis lapangan.' };
+    return { success: false, error: 'Gagal menghapus jenis lapangan.' };
   }
 }

@@ -1,40 +1,53 @@
 "use client";
 
+import { use, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getBookingByIdAction } from "@/actions/booking.action";
 import { Button } from "@/components/ui/button";
 import { Printer, ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { use } from "react"; // React.use() untuk unwrap params di Next.js 15+
 import { format, parseISO } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import QRCode from "react-qr-code";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { encryptQrPayload } from "@/lib/qr-crypto";
 
 export default function BuktiBookingPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  // Unwrap params menggunakan React.use()
   const { id } = use(params);
+  const [qrToken, setQrToken] = useState<string>("");
 
-  const { data: booking, isLoading } = useQuery({
+  const { data: res, isLoading } = useQuery({
     queryKey: ["booking", id],
     queryFn: () => getBookingByIdAction(Number(id)),
   });
 
+  const booking = res?.success ? res.data : null;
+
+  useEffect(() => {
+    if (booking) {
+      encryptQrPayload(booking.id, booking.tanggal).then(setQrToken);
+    }
+  }, [booking]);
+
   if (isLoading)
-    return <div className="p-8 text-center">Memuat bukti booking...</div>;
+    return (
+      <div className="p-8 text-center animate-pulse">
+        Memuat bukti booking...
+      </div>
+    );
   if (!booking)
     return (
-      <div className="p-8 text-center text-red-500">
+      <div className="p-8 text-center text-destructive">
         Booking tidak ditemukan.
       </div>
     );
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      {/* Tombol Navigasi (Sembunyikan saat print) */}
       <div className="flex justify-between print:hidden">
         <Link href="/booking-saya">
           <Button variant="outline">
@@ -46,8 +59,7 @@ export default function BuktiBookingPage({
         </Button>
       </div>
 
-      {/* Area yang akan dicetak */}
-      <div className="bg-white p-8 rounded-lg border shadow-sm print:shadow-none print:border-2 print:border-black">
+      <div className="bg-white p-8 rounded-xl border shadow-sm print:shadow-none print:border-2 print:border-black">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold uppercase tracking-wide">
             Bukti Booking Lapangan
@@ -100,21 +112,22 @@ export default function BuktiBookingPage({
               Rp {Number(booking.total_biaya).toLocaleString("id-ID")}
             </span>
           </div>
+          <div className="grid grid-cols-3 gap-2 items-center">
+            <span className="font-semibold text-muted-foreground">Status</span>
+            <span className="col-span-2">
+              <StatusBadge status={booking.status} />
+            </span>
+          </div>
+
           <div className="flex flex-col items-center justify-center mt-8 pt-6 border-t border-dashed border-gray-300">
-            <p className="text-xs font-semibold mb-2">
+            <p className="text-xs font-semibold mb-3">
               Tunjukkan QR ini ke Petugas
             </p>
-            <QRCode
-              value={`USA-COURT-BK-${booking.id}`}
-              size={128}
-              className="print:block"
-            />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <span className="font-semibold text-muted-foreground">Status</span>
-            <span className="col-span-2 font-bold uppercase">
-              {booking.status.replace("_", " ")}
-            </span>
+            {qrToken ? (
+              <QRCode value={qrToken} size={140} className="print:block" />
+            ) : (
+              <div className="h-35 w-35 bg-muted animate-pulse rounded-md" />
+            )}
           </div>
         </div>
 
