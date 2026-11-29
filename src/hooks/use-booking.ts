@@ -1,7 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   createBookingAction, getBookingsPaginatedAction, updateBookingStatusAction, 
-  getMyBookingsAction, cancelBookingAction 
+  getMyBookingsAction, cancelBookingAction, 
+  getPenyewaListAction,
+  createBookingByPetugasAction
 } from '@/actions/booking.action';
 
 export function useBookings(params: { page: number; limit: number; search?: string; status?: string; tanggal?: string }) {
@@ -38,5 +40,25 @@ export function useUpdateBookingStatus() {
     mutationFn: ({ id, status, userId }: { id: number; status: 'dibayar' | 'dibatalkan' | 'selesai'; userId: number }) =>
       updateBookingStatusAction(id, status, userId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bookings'] }),
+  });
+}
+
+export function usePenyewaList() {
+  return useQuery({
+    queryKey: ['penyewa-list'],
+    queryFn: getPenyewaListAction,
+  });
+}
+
+export function useCreateBookingByPetugas() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createBookingByPetugasAction,
+    onSuccess: (data) => {
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        queryClient.invalidateQueries({ queryKey: ['jadwal-terisi'] });
+      }
+    },
   });
 }

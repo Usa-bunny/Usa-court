@@ -6,7 +6,6 @@ import { eq } from 'drizzle-orm';
 import { uploadImage } from '@/services/cloudinary.service';
 import { revalidatePath } from 'next/cache';
 
-// 1. Ambil semua data lapangan
 export async function getLapanganAction() {
   const data = await db.select({
     id: lapangan.id,
@@ -25,12 +24,10 @@ export async function getLapanganAction() {
   return data;
 }
 
-// 2. Ambil list jenis lapangan (untuk dropdown form)
 export async function getJenisLapanganAction() {
   return await db.select().from(jenisLapangan);
 }
 
-// 3. Tambah Lapangan (Upload Gambar)
 export async function createLapanganAction(formData: FormData) {
   try {
     const nama = formData.get('nama') as string;
@@ -42,17 +39,10 @@ export async function createLapanganAction(formData: FormData) {
 
     if (!file || file.size === 0) return { error: 'Gambar wajib diunggah' };
 
-    // Upload ke Cloudinary
     const gambarUrl = await uploadImage(file);
 
     await db.insert(lapangan).values({
-      nama,
-      jenis_id,
-      gambar: gambarUrl,
-      jam_buka,
-      jam_tutup,
-      jam_mulai_lampu,
-      status: 'aktif',
+      nama, jenis_id, gambar: gambarUrl, jam_buka, jam_tutup, jam_mulai_lampu, status: 'aktif',
     });
 
     revalidatePath('/lapangan');
@@ -62,15 +52,31 @@ export async function createLapanganAction(formData: FormData) {
   }
 }
 
-// 4. Hapus Lapangan
 export async function deleteLapanganAction(id: number) {
   try {
-    // Note: Di production, sebaiknya hapus gambar dari Cloudinary juga.
-    // Untuk ujian, kita cukup hapus dari DB.
     await db.delete(lapangan).where(eq(lapangan.id, id));
     revalidatePath('/lapangan');
     return { success: true };
   } catch (error: any) {
-    return { error: 'Gagal menghapus lapangan. Pastikan tidak ada tarif/booking terkait.' };
+    return { error: 'Gagal menghapus lapangan.' };
   }
+}
+
+// ==========================================
+// PASTIKAN FUNGSI INI ADA UNTUK HALAMAN PENYEWA
+// ==========================================
+export async function getAllLapanganAktifAction() {
+  const data = await db.select({
+    id: lapangan.id,
+    nama: lapangan.nama,
+    jenis_nama: jenisLapangan.nama,
+    gambar: lapangan.gambar,
+    jam_buka: lapangan.jam_buka,
+    jam_tutup: lapangan.jam_tutup,
+  })
+  .from(lapangan)
+  .innerJoin(jenisLapangan, eq(lapangan.jenis_id, jenisLapangan.id))
+  .where(eq(lapangan.status, 'aktif'));
+  
+  return data;
 }

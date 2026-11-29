@@ -181,3 +181,64 @@ export async function validateQrAction(payload: string) {
     return { error: 'Terjadi kesalahan sistem saat memindai QR.' };
   }
 }
+
+// ==================== FITUR PETUGAS (BUAT BOOKING) ====================
+
+// 1. Ambil daftar semua penyewa untuk dropdown
+export async function getPenyewaListAction() {
+  return await db.select({
+    id: users.id,
+    nama: users.nama,
+    username: users.username,
+  })
+  .from(users)
+  .where(eq(users.role, 'penyewa'));
+}
+
+// 2. Buat booking atas nama penyewa (user_id diambil dari parameter, bukan cookie)
+export async function createBookingByPetugasAction(data: {
+  user_id: number;
+  lapangan_id: number;
+  tanggal: string;
+  jam_mulai: string;
+  jam_selesai: string;
+}) {
+  try {
+    const petugas = await getCurrentUser(); // Validasi bahwa yang akses adalah petugas/admin
+
+    const [lap] = await db.select().from(lapangan).where(eq(lapangan.id, data.lapangan_id));
+    if (!lap) return { error: 'Lapangan tidak ditemukan' };
+
+    const isBentrok = await cekBentrokJadwal(data.lapangan_id, data.tanggal, data.jam_mulai, data.jam_selesai);
+    if (isBentrok) return { error: 'Jadwal sudah terisi, silakan pilih jam lain.' };
+
+    const { total, durasi_jam } = await hitungTotalBiaya(
+      data.lapangan_id, data.tanggal, data.jam_mulai, data.jam_selesai, lap.jam_mulai_lampu
+    );
+
+    const [newBooking] = await db.insert(booking).values({
+      user_id: data.user_id, // <-- Menggunakan ID Penyewa yang dipilih
+      lapangan_id: data.lapangan_id,
+      tanggal: data.tanggal,
+      jam_mulai: data.jam_mulai,
+      jam_selesai: data.jam_selesai,
+      durasi_jam: durasi_jam,
+      total_biaya: total.toString(),
+      status: 'menunggu_pembayaran', // Petugas yang buat, statusnya tetap nunggu bayar (bisa langsung dikonfirmasi di tabel)
+    }).$returningId();
+
+    // Catat log bahwa Petugas yang membuatkan
+    await db.insert(auditLog).values({
+      user_id: petugas.id,
+      aksi: 'booking',
+      booking_id: newBooking.id,
+    });
+
+    revalidatePath('/daftar-booking');
+    revalidatePath('/booking-saya');
+    
+    return { success: true, bookingId: newBooking.id, total };
+  } catch (error: any) {
+    return { error: error.message };
+  }
+}

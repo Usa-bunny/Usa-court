@@ -3,7 +3,8 @@ import {
   getLapanganAction, 
   getJenisLapanganAction, 
   createLapanganAction, 
-  deleteLapanganAction 
+  deleteLapanganAction,
+  getAllLapanganAktifAction // Pastikan ini di-import
 } from '@/actions/lapangan.action';
 
 export function useLapangan() {
@@ -31,5 +32,15 @@ export function useDeleteLapangan() {
     onSuccess: (data) => {
       if (data.success) queryClient.invalidateQueries({ queryKey: ['lapangan'] });
     },
+  });
+}
+
+// ==========================================
+// PASTIKAN HOOK INI DIEKSPORT UNTUK PENYEWA
+// ==========================================
+export function useAllLapanganAktif() {
+  return useQuery({ 
+    queryKey: ['lapangan-aktif'], 
+    queryFn: getAllLapanganAktifAction 
   });
 }

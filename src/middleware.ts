@@ -8,9 +8,15 @@ const SECRET_KEY = new TextEncoder().encode(
 
 // SINKRONKAN INI DENGAN NAV-ITEMS.TS
 const roleRoutes: Record<string, string[]> = {
-  penyewa: ["/jadwal", "/booking-saya"],
-  petugas: ["/jadwal", "/daftar-booking","/scan-qr"], 
-  admin: ["/jenis-lapangan", "/lapangan", "/user", "/rekap", "/audit-log"],
+  penyewa: ["/lapangan", "/booking-saya", "/booking"],
+  petugas: ["/buat-booking", "/daftar-booking", "/scan-qr"],
+  admin: [
+    "/jenis-lapangan",
+    "/kelola-lapangan",
+    "/user",
+    "/rekap",
+    "/audit-log",
+  ],
 };
 
 export async function middleware(request: NextRequest) {
@@ -34,10 +40,10 @@ export async function middleware(request: NextRequest) {
 
     if (path === "/login" || path === "/register") {
       if (userRole === "admin")
-        return NextResponse.redirect(new URL("/lapangan", request.url));
+        return NextResponse.redirect(new URL("/kelola-lapangan", request.url));
       if (userRole === "petugas")
         return NextResponse.redirect(new URL("/daftar-booking", request.url));
-      return NextResponse.redirect(new URL("/jadwal", request.url));
+      return NextResponse.redirect(new URL("/lapangan", request.url));
     }
 
     const allowedRoutes = roleRoutes[userRole] || [];
@@ -45,10 +51,10 @@ export async function middleware(request: NextRequest) {
 
     if (!isAuthorized && path !== "/") {
       if (userRole === "admin")
-        return NextResponse.redirect(new URL("/lapangan", request.url));
+        return NextResponse.redirect(new URL("/kelola-lapangan", request.url));
       if (userRole === "petugas")
         return NextResponse.redirect(new URL("/daftar-booking", request.url));
-      return NextResponse.redirect(new URL("/jadwal", request.url));
+      return NextResponse.redirect(new URL("/lapangan", request.url));
     }
   } catch (error) {
     return NextResponse.redirect(new URL("/login", request.url));
