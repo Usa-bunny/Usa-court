@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { jwtVerify } from "jose";
 import { redirect } from "next/navigation";
-import { DashboardSidebar } from "@/components/layout/dashboard-sidebar";
+import DashboardBar from "@/components/layout/dashboard-bar";
 
 const SECRET_KEY = new TextEncoder().encode(
   process.env.JWT_SECRET || "rahasia-super-aman-123",
@@ -10,7 +10,6 @@ const SECRET_KEY = new TextEncoder().encode(
 
 async function AuthWrapper({ children }: { children: React.ReactNode }) {
   const token = (await cookies()).get("session")?.value;
-
   if (!token) redirect("/login");
 
   let user;
@@ -24,14 +23,13 @@ async function AuthWrapper({ children }: { children: React.ReactNode }) {
     redirect("/login");
   }
 
-  return (
-    <div className="flex min-h-screen bg-gray-50/50">
-      <DashboardSidebar user={user} />
+  // Baca preferensi layout dari cookie (default: sidebar)
+  const layoutPref = (await cookies()).get("layout_pref")?.value as "sidebar" | "navbar" || "sidebar";
 
-      <main className="flex-1 flex flex-col min-w-0">
-        <div className="flex-1 p-4 md:p-8 overflow-y-auto">{children}</div>
-      </main>
-    </div>
+  return (
+    <DashboardBar user={user} layoutType={layoutPref}>
+      {children}
+    </DashboardBar>
   );
 }
 
@@ -44,9 +42,7 @@ export default function DashboardLayout({
     <Suspense
       fallback={
         <div className="flex h-screen items-center justify-center">
-          <p className="text-muted-foreground animate-pulse">
-            Memuat dashboard...
-          </p>
+          <p className="text-muted-foreground animate-pulse">Memuat dashboard...</p>
         </div>
       }
     >

@@ -6,10 +6,11 @@ const SECRET_KEY = new TextEncoder().encode(
   process.env.JWT_SECRET || "rahasia-super-aman-123",
 );
 
+// SINKRONKAN INI DENGAN NAV-ITEMS.TS
 const roleRoutes: Record<string, string[]> = {
-  penyewa: ["/jadwal", "/booking"],
-  petugas: ["/daftar-booking", "/buat-booking"],
-  admin: ["/lapangan", "/user", "/rekap", "/audit-log"],
+  penyewa: ["/jadwal", "/booking-saya"],
+  petugas: ["/jadwal", "/daftar-booking","/scan-qr"], 
+  admin: ["/jenis-lapangan", "/lapangan", "/user", "/rekap", "/audit-log"],
 };
 
 export async function middleware(request: NextRequest) {
