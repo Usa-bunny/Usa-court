@@ -8,26 +8,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FileDown } from 'lucide-react';
+import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 
 export default function RekapPendapatanPage() {
-  // Default: Awal bulan ini sampai hari ini
   const today = new Date().toISOString().split('T')[0];
   const firstDay = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
   
   const [startDate, setStartDate] = useState(firstDay);
   const [endDate, setEndDate] = useState(today);
   
-  const { data: rekapData, isLoading } = useRekapPendapatan(startDate, endDate);
-  const { mutate: logExport } = useLogExport();
+  const { data: res, isLoading } = useRekapPendapatan(startDate, endDate);
+  const { mutate: logExport, isPending: isExporting } = useLogExport();
 
-  // Hitung Grand Total
-  const grandTotal = rekapData?.reduce((sum, item) => sum + item.total_pendapatan, 0) || 0;
+  const rekapData = res?.success && res.data ? res.data : [];
+  const grandTotal = rekapData.reduce((sum, item) => sum + item.total_pendapatan, 0);
+  const totalBooking = rekapData.reduce((sum, item) => sum + item.jumlah_booking, 0);
 
   const handleExportExcel = () => {
-    if (!rekapData || rekapData.length === 0) return alert('Tidak ada data untuk diekspor');
+    if (rekapData.length === 0) {
+      return toast.info('Tidak ada data untuk diekspor pada rentang tanggal ini.');
+    }
 
-    // 1. Format data untuk Excel
     const excelData = rekapData.map((item, index) => ({
       No: index + 1,
       'Nama Lapangan': item.nama_lapangan,
@@ -35,24 +37,25 @@ export default function RekapPendapatanPage() {
       'Total Pendapatan (Rp)': item.total_pendapatan,
     }));
 
-    // Tambahkan baris Grand Total
     excelData.push({
       No: 0,
       'Nama Lapangan': 'TOTAL',
-      'Jumlah Booking': rekapData.reduce((sum, item) => sum + item.jumlah_booking, 0),
+      'Jumlah Booking': totalBooking,
       'Total Pendapatan (Rp)': grandTotal,
     });
 
-    // 2. Buat worksheet dan workbook
     const ws = XLSX.utils.json_to_sheet(excelData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Rekap Pendapatan');
-
-    // 3. Download file
     XLSX.writeFile(wb, `Rekap_Pendapatan_${startDate}_sd_${endDate}.xlsx`);
 
-    // 4. Catat ke Audit Log
-    logExport();
+    logExport(undefined, {
+      onSuccess: (res) => {
+        if (res.success) toast.success('File Excel berhasil diunduh dan log dicatat.');
+        else toast.error(res.error);
+      },
+      onError: () => toast.error('Gagal mencatat log ekspor.')
+    });
   };
 
   return (
@@ -61,13 +64,12 @@ export default function RekapPendapatanPage() {
         title="Rekap Pendapatan" 
         description="Lihat dan ekspor total pendapatan per lapangan berdasarkan rentang tanggal."
       >
-        <Button onClick={handleExportExcel} disabled={isLoading || !rekapData || rekapData.length === 0}>
-          <FileDown className="w-4 h-4 mr-2" /> Ekspor Excel
+        <Button onClick={handleExportExcel} disabled={isLoading || rekapData.length === 0 || isExporting}>
+          <FileDown className="w-4 h-4 mr-2" /> {isExporting ? 'Mengekspor...' : 'Ekspor Excel'}
         </Button>
       </PageHeader>
 
-      {/* Filter Tanggal */}
-      <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-lg border items-end">
+      <div className="flex flex-col sm:flex-row gap-4 bg-card p-4 rounded-xl border shadow-sm items-end">
         <div className="space-y-2">
           <Label>Dari Tanggal</Label>
           <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
@@ -78,8 +80,7 @@ export default function RekapPendapatanPage() {
         </div>
       </div>
 
-      {/* Tabel Rekap */}
-      <div className="bg-white rounded-lg border overflow-hidden">
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -91,11 +92,11 @@ export default function RekapPendapatanPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={4} className="text-center py-8">Menghitung data...</TableCell></TableRow>
-            ) : rekapData?.length === 0 ? (
-              <TableRow><TableCell colSpan={4} className="text-center py-8">Tidak ada pendapatan pada rentang tanggal ini.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={4} className="text-center py-8 animate-pulse">Menghitung data...</TableCell></TableRow>
+            ) : rekapData.length === 0 ? (
+              <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">Tidak ada pendapatan pada rentang tanggal ini.</TableCell></TableRow>
             ) : (
-              rekapData?.map((item, index) => (
+              rekapData.map((item, index) => (
                 <TableRow key={item.lapangan_id}>
                   <TableCell>{index + 1}</TableCell>
                   <TableCell className="font-medium">{item.nama_lapangan}</TableCell>
@@ -107,12 +108,11 @@ export default function RekapPendapatanPage() {
               ))
             )}
           </TableBody>
-          {/* Footer Grand Total */}
-          {rekapData && rekapData.length > 0 && (
+          {rekapData.length > 0 && (
             <tfoot className="bg-muted/50 font-bold border-t-2">
               <TableRow>
                 <TableCell colSpan={2} className="text-right">GRAND TOTAL</TableCell>
-                <TableCell className="text-center">{rekapData.reduce((sum, item) => sum + item.jumlah_booking, 0)}</TableCell>
+                <TableCell className="text-center">{totalBooking}</TableCell>
                 <TableCell className="text-right text-primary">Rp {grandTotal.toLocaleString('id-ID')}</TableCell>
               </TableRow>
             </tfoot>

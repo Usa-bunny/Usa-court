@@ -6,14 +6,18 @@ import { PageHeader } from '@/components/shared/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 
 export default function AuditLogPage() {
   const [page, setPage] = useState(1);
-  const limit = 10; // Tampilkan 10 data per halaman
+  const limit = 10;
 
-  const { data, isLoading } = useAuditLogs(page, limit);
+  const { data: res, isLoading } = useAuditLogs(page, limit);
+
+  const logs = res?.success && res.data?.data ? res.data.data : [];
+  const totalPages = res?.success && res.data?.totalPages ? res.data.totalPages : 1;
+  const totalData = res?.success && res.data?.totalData ? res.data.totalData : 0;
 
   const getAksiBadge = (aksi: string) => {
     switch (aksi) {
@@ -23,6 +27,8 @@ export default function AuditLogPage() {
       case 'batal': return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Batal</Badge>;
       case 'selesai': return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">Selesai</Badge>;
       case 'ekspor': return <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">Ekspor</Badge>;
+      case 'datang': return <Badge variant="outline" className="bg-teal-50 text-teal-700 border-teal-200">Hadir</Badge>;
+      case 'tidak_datang': return <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">No-Show</Badge>;
       default: return <Badge>{aksi}</Badge>;
     }
   };
@@ -34,7 +40,7 @@ export default function AuditLogPage() {
         description="Riwayat aktivitas sistem (Login, Booking, Pembayaran, Pembatalan, Ekspor)."
       />
 
-      <div className="bg-white rounded-lg border overflow-hidden">
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -47,11 +53,11 @@ export default function AuditLogPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8">Memuat log...</TableCell></TableRow>
-            ) : data?.data.length === 0 ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8">Belum ada aktivitas tercatat.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={5} className="text-center py-8 animate-pulse">Memuat log...</TableCell></TableRow>
+            ) : logs.length === 0 ? (
+              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Belum ada aktivitas tercatat.</TableCell></TableRow>
             ) : (
-              data?.data.map((log) => (
+              logs.map((log: any) => (
                 <TableRow key={log.id}>
                   <TableCell className="whitespace-nowrap">
                     {format(new Date(log.waktu), 'dd MMM yyyy, HH:mm', { locale: localeId })}
@@ -73,23 +79,22 @@ export default function AuditLogPage() {
         </Table>
       </div>
 
-      {/* Pagination Controls */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Menampilkan halaman {page} dari {data?.totalPages || 1} (Total: {data?.totalData || 0} log)
+          Menampilkan halaman {page} dari {totalPages} (Total: {totalData} log)
         </p>
         <div className="flex gap-2">
           <Button 
             variant="outline" size="sm" 
             onClick={() => setPage(p => Math.max(1, p - 1))}
-            disabled={page === 1}
+            disabled={page === 1 || isLoading}
           >
             Sebelumnya
           </Button>
           <Button 
             variant="outline" size="sm" 
             onClick={() => setPage(p => p + 1)}
-            disabled={page >= (data?.totalPages || 1)}
+            disabled={page >= totalPages || isLoading}
           >
             Berikutnya
           </Button>

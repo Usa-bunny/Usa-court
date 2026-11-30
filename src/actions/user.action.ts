@@ -30,8 +30,9 @@ export async function createUserAction(formData: FormData): Promise<ActionRespon
     });
     revalidatePath('/user');
     return { success: true, data: null };
-  } catch {
-    return { success: false, error: 'Gagal membuat user' };
+  } catch (error: any) {
+    console.error("=== CREATE USER ERROR ===", error);
+    return { success: false, error: 'Gagal membuat user. Username mungkin sudah dipakai.' };
   }
 }
 
@@ -49,8 +50,9 @@ export async function updateUserAction(id: number, formData: FormData): Promise<
     });
     revalidatePath('/user');
     return { success: true, data: null };
-  } catch {
-    return { success: false, error: 'Gagal memperbarui user' };
+  } catch (error: any) {
+    console.error("=== UPDATE USER ERROR ===", error);
+    return { success: false, error: 'Gagal memperbarui user.' };
   }
 }
 
@@ -58,10 +60,23 @@ export async function deleteUserAction(id: number): Promise<ActionResponse<null>
   try {
     const user = await getSessionUser();
     if (user.role !== 'admin') return { success: false, error: 'Akses ditolak' };
+    
     await deleteUser(id);
     revalidatePath('/user');
     return { success: true, data: null };
-  } catch {
-    return { success: false, error: 'Gagal menghapus user' };
+  } catch (error: any) {
+    console.error("=== DELETE USER ERROR ===", error);
+    
+    const isForeignKeyError = 
+      error?.cause?.code === 'ER_ROW_IS_REFERENCED_2' || 
+      error?.cause?.errno === 1451 ||
+      error?.code === 'ER_ROW_IS_REFERENCED_2' ||
+      error?.message?.includes('foreign key constraint');
+
+    if (isForeignKeyError) {
+      return { success: false, error: 'User tidak dapat dihapus karena sudah memiliki riwayat booking lapangan.' };
+    }
+    
+    return { success: false, error: 'Gagal menghapus user.' };
   }
 }

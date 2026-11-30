@@ -22,3 +22,23 @@ export async function uploadImage(file: File) {
     uploadStream.end(buffer);
   });
 }
+
+export async function deleteImage(imageUrl: string) {
+  if (!imageUrl || !imageUrl.includes('res.cloudinary.com')) return;
+
+  try {
+    const splitUrl = imageUrl.split('/');
+    const filenameWithExtension = splitUrl.pop();
+    const folder = splitUrl.pop();
+
+    if (!filenameWithExtension || !folder) return;
+
+    const filename = filenameWithExtension.split('.')[0];
+    const publicId = `${folder}/${filename}`;
+
+    await cloudinary.uploader.destroy(publicId);
+    console.log(`Berhasil menghapus gambar ${publicId} dari Cloudinary`);
+  } catch (error) {
+    console.error("Gagal menghapus gambar dari Cloudinary:", error);
+  }
+}

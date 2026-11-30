@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser } from '@/hooks/use-user';
 import { PageHeader } from '@/components/shared/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -10,16 +10,21 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Plus, Edit, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function KelolaUserPage() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [editData, setEditData] = useState<any>(null);
-  
-  const formRef = useRef<HTMLFormElement>(null);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [role, setRole] = useState<'admin' | 'petugas' | 'penyewa'>('penyewa');
 
-  const { data: userList, isLoading } = useUsers();
+  const { data: res, isLoading } = useUsers();
+  const userList = res?.success ? res.data : [];
+
   const { mutate: createUser, isPending: isCreating } = useCreateUser();
   const { mutate: updateUser, isPending: isUpdating } = useUpdateUser();
   const { mutate: deleteUser, isPending: isDeleting } = useDeleteUser();
@@ -27,19 +32,24 @@ export default function KelolaUserPage() {
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    formData.append('role', role);
     
     if (editId) {
       updateUser({ id: editId, formData }, {
         onSuccess: (res) => {
-          if (res.success) { setIsOpen(false); alert('User diubah'); }
-          else alert(res.error);
+          if (res.success) {
+            setIsFormOpen(false);
+            toast.success('User berhasil diubah');
+          } else toast.error(res.error);
         }
       });
     } else {
       createUser(formData, {
         onSuccess: (res) => {
-          if (res.success) { setIsOpen(false); alert('User ditambah'); }
-          else alert(res.error);
+          if (res.success) {
+            setIsFormOpen(false);
+            toast.success('User berhasil ditambahkan');
+          } else toast.error(res.error);
         }
       });
     }
@@ -48,13 +58,27 @@ export default function KelolaUserPage() {
   const openEdit = (user: any) => {
     setEditId(user.id);
     setEditData(user);
-    setIsOpen(true);
+    setRole(user.role);
+    setIsFormOpen(true);
   };
 
   const openCreate = () => {
     setEditId(null);
     setEditData(null);
-    setIsOpen(true);
+    setRole('penyewa');
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = () => {
+    if (!deleteId) return;
+    deleteUser(deleteId, {
+      onSuccess: (res) => {
+        if (res.success) {
+          setIsDeleteOpen(false);
+          toast.success('User berhasil dihapus');
+        } else toast.error(res.error);
+      }
+    });
   };
 
   const getRoleBadge = (role: string) => {
@@ -69,7 +93,7 @@ export default function KelolaUserPage() {
         <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" /> Tambah User</Button>
       </PageHeader>
 
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editId ? 'Edit User' : 'Tambah User Baru'}</DialogTitle>
@@ -93,8 +117,7 @@ export default function KelolaUserPage() {
             </div>
             <div className="space-y-2">
               <Label>Role</Label>
-              {/* Menggunakan defaultValue untuk Select bawaan form HTML tidak bekerja, jadi kita pakai hidden input + state atau trik render */}
-              <Select name="role" defaultValue={editData?.role || 'penyewa'}>
+              <Select value={role} onValueChange={(v) => setRole(v as any)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="admin">Admin</SelectItem>
@@ -103,12 +126,23 @@ export default function KelolaUserPage() {
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" className="w-full" disabled={isCreating || isUpdating}>Simpan User</Button>
+            <Button type="submit" className="w-full" disabled={isCreating || isUpdating}>
+              {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan User'}
+            </Button>
           </form>
         </DialogContent>
       </Dialog>
 
-      <div className="bg-white rounded-lg border overflow-hidden">
+      <ConfirmDialog
+        isOpen={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        title="Hapus User?"
+        description="Tindakan ini tidak dapat dibatalkan. Pengguna ini tidak akan bisa login lagi ke dalam sistem."
+        onConfirm={handleDelete}
+        isPending={isDeleting}
+      />
+
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -120,25 +154,29 @@ export default function KelolaUserPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={4} className="text-center py-8">Memuat...</TableCell></TableRow>
-            ) : userList?.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell>
-                  <p className="font-medium">{item.nama}</p>
-                  <p className="text-xs text-muted-foreground">@{item.username}</p>
-                </TableCell>
-                <TableCell>{item.no_hp}</TableCell>
-                <TableCell>{getRoleBadge(item.role)}</TableCell>
-                <TableCell className="text-right space-x-2">
-                  <Button size="sm" variant="outline" onClick={() => openEdit(item)}><Edit className="w-4 h-4" /></Button>
-                  <Button size="sm" variant="destructive" onClick={() => {
-                    if (confirm('Hapus user ini?')) deleteUser(item.id, {
-                      onSuccess: (res) => { if (res.error) alert(res.error); }
-                    });
-                  }} disabled={isDeleting}><Trash2 className="w-4 h-4" /></Button>
-                </TableCell>
-              </TableRow>
-            ))}
+              <TableRow><TableCell colSpan={4} className="text-center py-8 animate-pulse">Memuat data...</TableCell></TableRow>
+            ) : userList?.length === 0 ? (
+              <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground">Belum ada data.</TableCell></TableRow>
+            ) : (
+              userList?.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <p className="font-medium">{item.nama}</p>
+                    <p className="text-xs text-muted-foreground">@{item.username}</p>
+                  </TableCell>
+                  <TableCell>{item.no_hp}</TableCell>
+                  <TableCell>{getRoleBadge(item.role)}</TableCell>
+                  <TableCell className="text-right space-x-2">
+                    <Button size="sm" variant="outline" onClick={() => openEdit(item)}>
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={() => { setDeleteId(item.id); setIsDeleteOpen(true); }}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       </div>

@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { users } from '@/db/schema';
+import { auditLog, users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { hashPassword } from './auth.service';
 
@@ -27,5 +27,6 @@ export async function updateUser(id: number, data: Partial<typeof users.$inferIn
 }
 
 export async function deleteUser(id: number) {
+  await db.delete(auditLog).where(eq(auditLog.user_id, id));
   await db.delete(users).where(eq(users.id, id));
 }

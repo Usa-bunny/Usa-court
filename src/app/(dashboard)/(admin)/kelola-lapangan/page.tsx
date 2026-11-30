@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useLapangan, useJenisLapangan, useCreateLapangan, useDeleteLapangan } from '@/hooks/use-lapangan';
+import { useLapangan, useCreateLapangan, useUpdateLapangan, useDeleteLapangan } from '@/hooks/use-lapangan';
+import { useJenisWithCount } from '@/hooks/use-jenis-lapangan';
 import { PageHeader } from '@/components/shared/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -10,38 +11,87 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Trash2, ImageIcon } from 'lucide-react';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { Plus, Trash2, ImageIcon, Edit } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function KelolaLapanganPage() {
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const { data: lapanganList, isLoading } = useLapangan();
-  const { data: jenisList } = useJenisLapangan();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editData, setEditData] = useState<any>(null);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [jenisId, setJenisId] = useState<string>('');
+
+  const { data: resLapangan, isLoading } = useLapangan();
+  const lapanganList = resLapangan?.success ? resLapangan.data : [];
+
+  const { data: resJenis } = useJenisWithCount();
+  const jenisList = resJenis?.success ? resJenis.data : [];
+
   const { mutate: createLapangan, isPending: isCreating } = useCreateLapangan();
+  const { mutate: updateLapangan, isPending: isUpdating } = useUpdateLapangan();
   const { mutate: deleteLapangan, isPending: isDeleting } = useDeleteLapangan();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!jenisId) return toast.error('Pilih jenis lapangan terlebih dahulu');
+    
     const formData = new FormData(e.currentTarget);
-    createLapangan(formData, {
-      onSuccess: (res) => {
-        if (res.success) {
-          setIsDialogOpen(false);
-          alert('Lapangan berhasil ditambahkan!');
-        } else {
-          alert(res.error);
-        }
+    formData.append('jenis_id', jenisId);
+    
+    if (editId) {
+      if (editData?.gambar) {
+        formData.append('gambar_lama', editData.gambar);
       }
-    });
-  };
-
-  const handleDelete = (id: number, nama: string) => {
-    if (confirm(`Hapus lapangan ${nama}?`)) {
-      deleteLapangan(id, {
+      updateLapangan({ id: editId, formData }, {
         onSuccess: (res) => {
-          if (res.error) alert(res.error);
+          if (res.success) {
+            setIsFormOpen(false);
+            setJenisId('');
+            setEditId(null);
+            setEditData(null);
+            toast.success('Lapangan berhasil diubah!');
+          } else toast.error(res.error);
+        }
+      });
+    } else {
+      createLapangan(formData, {
+        onSuccess: (res) => {
+          if (res.success) {
+            setIsFormOpen(false);
+            setJenisId('');
+            toast.success('Lapangan berhasil ditambahkan!');
+          } else toast.error(res.error);
         }
       });
     }
+  };
+
+  const openEdit = (item: any) => {
+    setEditId(item.id);
+    setEditData(item);
+    setJenisId(item.jenis_id.toString());
+    setIsFormOpen(true);
+  };
+
+  const openCreate = () => {
+    setEditId(null);
+    setEditData(null);
+    setJenisId('');
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = () => {
+    if (!deleteId) return;
+    deleteLapangan(deleteId, {
+      onSuccess: (res) => {
+        if (res.success) {
+          setIsDeleteOpen(false);
+          toast.success('Lapangan berhasil dihapus');
+        } else toast.error(res.error);
+      }
+    });
   };
 
   return (
@@ -50,55 +100,66 @@ export default function KelolaLapanganPage() {
         title="Kelola Lapangan" 
         description="Kelola informasi, gambar, jam operasional, dan status lapangan."
       >
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger render={<Button><Plus className="w-4 h-4 mr-2" /> Tambah Lapangan</Button>} />
-          <DialogContent className="sm:max-w-125">
-            <DialogHeader>
-              <DialogTitle>Tambah Lapangan Baru</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label>Nama Lapangan</Label>
-                <Input name="nama" placeholder="Contoh: Futsal B" required />
-              </div>
-              <div className="space-y-2">
-                <Label>Jenis Lapangan</Label>
-                <Select name="jenis_id" required>
-                  <SelectTrigger><SelectValue placeholder="Pilih jenis" /></SelectTrigger>
-                  <SelectContent>
-                    {jenisList?.map(j => (
-                      <SelectItem key={j.id} value={j.id.toString()}>{j.nama}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Jam Buka</Label>
-                  <Input type="time" name="jam_buka" defaultValue="08:00" required />
-                </div>
-                <div className="space-y-2">
-                  <Label>Jam Tutup</Label>
-                  <Input type="time" name="jam_tutup" defaultValue="22:00" required />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Jam Mulai Lampu (Malam)</Label>
-                <Input type="time" name="jam_mulai_lampu" defaultValue="17:00" required />
-              </div>
-              <div className="space-y-2">
-                <Label>Gambar Lapangan (Upload)</Label>
-                <Input type="file" name="gambar" accept="image/*" required />
-              </div>
-              <Button type="submit" className="w-full" disabled={isCreating}>
-                {isCreating ? 'Menyimpan & Upload...' : 'Simpan Lapangan'}
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" /> Tambah Lapangan</Button>
       </PageHeader>
 
-      <div className="bg-white rounded-lg border overflow-hidden">
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent className="sm:max-w-125">
+          <DialogHeader>
+            <DialogTitle>{editId ? 'Edit Lapangan' : 'Tambah Lapangan Baru'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label>Nama Lapangan</Label>
+              <Input name="nama" defaultValue={editData?.nama} placeholder="Contoh: Futsal B" required />
+            </div>
+            <div className="space-y-2">
+              <Label>Jenis Lapangan</Label>
+              <Select value={jenisId} onValueChange={(val) => setJenisId(val || '')} required>
+                <SelectTrigger><SelectValue placeholder="Pilih jenis" /></SelectTrigger>
+                <SelectContent>
+                  {jenisList?.map((j) => (
+                    <SelectItem key={j.id} value={j.id.toString()}>{j.nama}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Jam Buka</Label>
+                <Input type="time" name="jam_buka" defaultValue={editData?.jam_buka || "08:00"} required />
+              </div>
+              <div className="space-y-2">
+                <Label>Jam Tutup</Label>
+                <Input type="time" name="jam_tutup" defaultValue={editData?.jam_tutup || "22:00"} required />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Jam Mulai Lampu (Malam)</Label>
+              <Input type="time" name="jam_mulai_lampu" defaultValue={editData?.jam_mulai_lampu || "17:00"} required />
+            </div>
+            <div className="space-y-2">
+              <Label>Gambar Lapangan {editId && <span className="text-muted-foreground text-xs">(Biarkan kosong jika tidak diubah)</span>}</Label>
+              <Input type="file" name="gambar" accept="image/*" required={!editId} />
+              {editData?.gambar && <p className="text-xs text-muted-foreground mt-1">Gambar saat ini: {editData.gambar.substring(0, 50)}...</p>}
+            </div>
+            <Button type="submit" className="w-full" disabled={isCreating || isUpdating}>
+              {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan Lapangan'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        isOpen={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        title="Hapus Lapangan?"
+        description="Tindakan ini tidak dapat dibatalkan. Data jadwal dan ulasan terkait mungkin akan terdampak."
+        onConfirm={handleDelete}
+        isPending={isDeleting}
+      />
+
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -107,14 +168,14 @@ export default function KelolaLapanganPage() {
               <TableHead>Operasional</TableHead>
               <TableHead>Lampu Mulai</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Aksi</TableHead>
+              <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8">Memuat data...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 animate-pulse">Memuat data...</TableCell></TableRow>
             ) : lapanganList?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8">Belum ada lapangan.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Belum ada lapangan.</TableCell></TableRow>
             ) : (
               lapanganList?.map((item) => (
                 <TableRow key={item.id}>
@@ -136,13 +197,11 @@ export default function KelolaLapanganPage() {
                       {item.status}
                     </Badge>
                   </TableCell>
-                  <TableCell>
-                    <Button 
-                      variant="destructive" 
-                      size="sm" 
-                      onClick={() => handleDelete(item.id, item.nama)}
-                      disabled={isDeleting}
-                    >
+                  <TableCell className="text-right space-x-2">
+                    <Button size="sm" variant="outline" onClick={() => openEdit(item)}>
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={() => { setDeleteId(item.id); setIsDeleteOpen(true); }}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </TableCell>

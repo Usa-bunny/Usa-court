@@ -39,3 +39,7 @@ export async function createLapangan(data: typeof lapangan.$inferInsert) {
 export async function deleteLapangan(id: number) {
   await db.delete(lapangan).where(eq(lapangan.id, id));
 }
+
+export async function updateLapangan(id: number, data: Partial<typeof lapangan.$inferInsert>) {
+  await db.update(lapangan).set(data).where(eq(lapangan.id, id));
+}
