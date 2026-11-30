@@ -13,8 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
-import { Plus, Trash2, ImageIcon, Edit } from 'lucide-react';
+import { Plus, Trash2, ImageIcon, Edit, Images } from 'lucide-react';
 import { toast } from 'sonner';
+import { addGalleryAction } from '@/actions/lapangan.action';
 
 const LocationPicker = dynamic(() => import('@/components/shared/location-picker'), { 
   ssr: false,
@@ -23,10 +24,13 @@ const LocationPicker = dynamic(() => import('@/components/shared/location-picker
 
 export default function KelolaLapanganPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [editData, setEditData] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [galleryLapanganId, setGalleryLapanganId] = useState<number | null>(null);
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [jenisId, setJenisId] = useState<string>('');
 
   const { data: resLapangan, isLoading } = useLapangan();
@@ -71,6 +75,21 @@ export default function KelolaLapanganPage() {
           } else toast.error(res.error);
         }
       });
+    }
+  };
+
+  const handleGalleryUpload = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!galleryLapanganId) return;
+    setIsUploadingGallery(true);
+    const formData = new FormData(e.currentTarget);
+    const res = await addGalleryAction(galleryLapanganId, formData);
+    setIsUploadingGallery(false);
+    if (res.success) {
+      toast.success('Galeri berhasil diunggah');
+      setIsGalleryOpen(false);
+    } else {
+      toast.error(res.error);
     }
   };
 
@@ -164,13 +183,30 @@ export default function KelolaLapanganPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Gambar Lapangan {editId && <span className="text-muted-foreground text-xs">(Biarkan kosong jika tidak diubah)</span>}</Label>
+              <Label>Gambar Utama {editId && <span className="text-muted-foreground text-xs">(Biarkan kosong jika tidak diubah)</span>}</Label>
               <Input type="file" name="gambar" accept="image/*" required={!editId} />
               {editData?.gambar && <p className="text-xs text-muted-foreground mt-1">Gambar saat ini tersimpan.</p>}
             </div>
             
             <Button type="submit" className="w-full" disabled={isCreating || isUpdating}>
               {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan Lapangan'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isGalleryOpen} onOpenChange={setIsGalleryOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Upload Galeri Foto</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleGalleryUpload} className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label>Pilih Beberapa Foto (Bisa lebih dari 1)</Label>
+              <Input type="file" name="gallery" accept="image/*" multiple required />
+            </div>
+            <Button type="submit" className="w-full" disabled={isUploadingGallery}>
+              {isUploadingGallery ? 'Mengunggah...' : 'Unggah Galeri'}
             </Button>
           </form>
         </DialogContent>
@@ -222,6 +258,9 @@ export default function KelolaLapanganPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
+                    <Button size="sm" variant="outline" onClick={() => { setGalleryLapanganId(item.id); setIsGalleryOpen(true); }}>
+                      <Images className="w-4 h-4" />
+                    </Button>
                     <Button size="sm" variant="outline" onClick={() => openEdit(item)}>
                       <Edit className="w-4 h-4" />
                     </Button>

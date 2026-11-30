@@ -1,6 +1,6 @@
 import { db } from '@/db';
-import { lapangan, jenisLapangan, booking, tarif } from '@/db/schema';
-import { eq, and, inArray } from 'drizzle-orm';
+import { lapangan, jenisLapangan, booking, tarif, lapanganGallery, ulasan, users } from '@/db/schema';
+import { eq, and, inArray, desc } from 'drizzle-orm';
 
 export async function getDetailLapangan(lapangan_id: number) {
   const [data] = await db.select({
@@ -23,7 +23,23 @@ export async function getDetailLapangan(lapangan_id: number) {
   if (!data) return null;
 
   const tarifLapangan = await db.select().from(tarif).where(eq(tarif.lapangan_id, lapangan_id));
-  return { ...data, tarif: tarifLapangan };
+  
+  const gallery = await db.select().from(lapanganGallery).where(eq(lapanganGallery.lapangan_id, lapangan_id));
+  
+  const reviews = await db.select({
+    id: ulasan.id,
+    user_id: ulasan.user_id,
+    nama: users.nama,
+    rating: ulasan.rating,
+    komentar: ulasan.komentar,
+    created_at: ulasan.created_at,
+  })
+  .from(ulasan)
+  .innerJoin(users, eq(ulasan.user_id, users.id))
+  .where(eq(ulasan.lapangan_id, lapangan_id))
+  .orderBy(desc(ulasan.created_at));
+
+  return { ...data, tarif: tarifLapangan, gallery, reviews };
 }
 
 export async function getJadwalTerisi(lapangan_id: number, tanggal: string) {
