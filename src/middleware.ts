@@ -30,14 +30,20 @@ function getRedirectUrl(role: string): string {
 }
 
 export async function middleware(request: NextRequest) {
-  const token = request.cookies.get("session")?.value;
   const path = request.nextUrl.pathname;
 
+  // Redirect otomatis ke Webflow jika user mengakses route "/"
+  if (path === "/") {
+    return NextResponse.redirect("https://usa-court.webflow.io/");
+  }
+
+  const token = request.cookies.get("session")?.value;
+
   if (!token) {
-    const isProtected =
-      Object.values(roleRoutes)
-        .flat()
-        .some((route) => path.startsWith(route)) || path === "/";
+    const isProtected = Object.values(roleRoutes)
+      .flat()
+      .some((route) => path.startsWith(route));
+
     if (isProtected) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
@@ -57,7 +63,7 @@ export async function middleware(request: NextRequest) {
     const allowedRoutes = roleRoutes[userRole] || [];
     const isAuthorized = allowedRoutes.some((route) => path.startsWith(route));
 
-    if (!isAuthorized && path !== "/") {
+    if (!isAuthorized) {
       return NextResponse.redirect(
         new URL(getRedirectUrl(userRole), request.url),
       );

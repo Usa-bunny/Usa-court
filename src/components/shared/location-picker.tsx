@@ -68,7 +68,7 @@ export default function LocationPicker({ initialLat, initialLng }: LocationPicke
         </Button>
       </div>
       
-      <div className="h-[250px] w-full rounded-lg overflow-hidden border relative z-0">
+      <div className="h-62.5 w-full rounded-lg overflow-hidden border relative z-0">
         <MapContainer center={markerPos} zoom={13} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

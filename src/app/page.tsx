@@ -1,7 +1,5 @@
-export default function Home() {
-  return (
-    <div className="m-auto">
-      <p className="text-9xl">Home</p>
-    </div>
-  );
+import { redirect } from "next/navigation";
+
+export default function HomePage() {
+  redirect("https://usa-court.webflow.io/");
 }
