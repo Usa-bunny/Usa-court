@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard } from "lucide-react";
@@ -15,24 +16,32 @@ import {
   SidebarMenuItem,
   SidebarGroup,
   SidebarGroupContent,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 export function DashboardSidebar({ user }: { user: { username: string; role: string } }) {
   const pathname = usePathname();
   const currentMenu = menuItems[user.role as keyof typeof menuItems] || [];
+  const { setOpen } = useSidebar();
+  const [isPinned, setIsPinned] = useState(false);
 
   return (
-    <Sidebar collapsible="offcanvas" variant="inset">
+    <Sidebar 
+      collapsible="icon" 
+      variant="inset"
+      onMouseEnter={() => !isPinned && setOpen(true)}
+      onMouseLeave={() => !isPinned && setOpen(false)}
+      className="transition-all duration-300"
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            {/* Gunakan render untuk Base UI, bukan asChild */}
             <SidebarMenuButton render={
-              <Link href="/" className="flex items-center gap-2">
-                <div className="bg-primary text-primary-foreground p-1.5 rounded-md">
+              <Link href="/" className="flex items-center w-full justify-center group-data-[state=expanded]:justify-start">
+                <div className="bg-primary text-primary-foreground p-1.5 rounded-md shrink-0">
                   <LayoutDashboard className="h-5 w-5" />
                 </div>
-                <span className="text-base font-semibold">Sewa Lapangan</span>
+                <span className="text-base font-semibold group-data-[state=collapsed]:hidden ml-2">Sewa Lapangan</span>
               </Link>
             } />
           </SidebarMenuItem>
@@ -50,10 +59,11 @@ export function DashboardSidebar({ user }: { user: { username: string; role: str
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton 
                       isActive={isActive}
+                      tooltip={item.title}
                       render={
-                        <Link href={item.href}>
-                          <Icon className="h-4 w-4" />
-                          <span>{item.title}</span>
+                        <Link href={item.href} className="flex items-center w-full justify-center group-data-[state=expanded]:justify-start">
+                          <Icon className="h-5 w-5 shrink-0" />
+                          <span className="group-data-[state=collapsed]:hidden ml-2">{item.title}</span>
                         </Link>
                       }
                     />
@@ -66,7 +76,16 @@ export function DashboardSidebar({ user }: { user: { username: string; role: str
       </SidebarContent>
 
       <SidebarFooter>
-        <NavUser user={{ name: user.username, email: `${user.role}@usacourt.com`, avatar: "" }} />
+        <NavUser 
+          user={{ name: user.username, email: `${user.role}@usacourt.com`, avatar: "" }} 
+          isSidebarMode={true}
+          isPinned={isPinned}
+          onTogglePin={() => {
+            const newPinnedState = !isPinned;
+            setIsPinned(newPinnedState);
+            if (newPinnedState) setOpen(true);
+          }}
+        />
       </SidebarFooter>
     </Sidebar>
   );

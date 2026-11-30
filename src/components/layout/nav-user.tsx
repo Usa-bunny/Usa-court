@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PanelLeft, PanelTop, MoreVertical } from "lucide-react";
+import { LogOut, PanelLeft, PanelTop, MoreVertical, Pin, PinOff } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -22,12 +22,18 @@ import { setLayoutPreference } from "@/actions/layout.action";
 
 export function NavUser({
   user,
+  isPinned,
+  onTogglePin,
+  isSidebarMode = false,
 }: {
   user: {
     name: string;
     email: string;
     avatar: string;
   };
+  isPinned?: boolean;
+  onTogglePin?: () => void;
+  isSidebarMode?: boolean;
 }) {
   const { isMobile } = useSidebar();
 
@@ -38,18 +44,18 @@ export function NavUser({
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-                <Avatar className="h-8 w-8 rounded-lg">
+                <Avatar className="h-8 w-8 rounded-lg shrink-0">
                   <AvatarFallback className="rounded-lg uppercase">
                     {user.name.substring(0, 2)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid flex-1 text-left text-sm leading-tight group-data-[state=collapsed]:hidden">
                   <span className="truncate font-medium">{user.name}</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {user.email}
                   </span>
                 </div>
-                <MoreVertical className="ml-auto size-4" />
+                <MoreVertical className="ml-auto size-4 group-data-[state=collapsed]:hidden" />
               </SidebarMenuButton>
             }
           />
@@ -60,11 +66,10 @@ export function NavUser({
             align="end"
             sideOffset={4}
           >
-            {/* BUNGKUS LABEL PERTAMA DENGAN DropdownMenuGroup */}
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar className="h-8 w-8 rounded-lg">
+                  <Avatar className="h-8 w-8 rounded-lg shrink-0">
                     <AvatarFallback className="rounded-lg uppercase">
                       {user.name.substring(0, 2)}
                     </AvatarFallback>
@@ -99,6 +104,22 @@ export function NavUser({
                 <PanelTop className="mr-2 h-4 w-4" />
                 Mode Navbar
               </DropdownMenuItem>
+
+              {isSidebarMode && (
+                <DropdownMenuItem onClick={onTogglePin} className="cursor-pointer">
+                  {isPinned ? (
+                    <>
+                      <PinOff className="mr-2 h-4 w-4" />
+                      Lepas Kunci Sidebar
+                    </>
+                  ) : (
+                    <>
+                      <Pin className="mr-2 h-4 w-4" />
+                      Kunci Sidebar (Expand)
+                    </>
+                  )}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
 
             <DropdownMenuSeparator />

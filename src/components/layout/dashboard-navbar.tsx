@@ -8,22 +8,28 @@ import { menuItems } from "./nav-items";
 import { NavUser } from "./nav-user";
 import { MobileNav } from "./mobile-nav";
 
-export function DashboardNavbar({ user }: { user: { username: string; role: string } }) {
+export function DashboardNavbar({
+  user,
+}: {
+  user: { username: string; role: string };
+}) {
   const pathname = usePathname();
   const currentMenu = menuItems[user.role as keyof typeof menuItems] || [];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-white shadow-sm">
-      <div className="flex h-16 items-center px-4 md:px-6 justify-between max-w-screen-2xl mx-auto">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2">
+    <header className="sticky top-0 z-50 w-full bg-sidebar">
+      <div className="flex h-16 items-center px-4 md:px-6 justify-between max-w-screen-2xl mx-auto gap-4">
+        <div className="flex items-center gap-6 overflow-hidden w-full">
+          <Link href="/" className="flex items-center gap-2 shrink-0">
             <div className="bg-primary text-primary-foreground p-1.5 rounded-md">
               <LayoutDashboard className="h-5 w-5" />
             </div>
-            <span className="font-bold text-lg hidden sm:block">Sewa Lapangan</span>
+            <span className="font-bold text-lg hidden sm:block">
+              Sewa Lapangan
+            </span>
           </Link>
-          
-          <nav className="hidden md:flex items-center gap-1">
+
+          <nav className="hidden md:flex items-center gap-1 overflow-x-auto whitespace-nowrap [&::-webkit-scrollbar]:hidden py-2">
             {currentMenu.map((item) => {
               const isActive = pathname === item.href;
               const Icon = item.icon;
@@ -33,10 +39,12 @@ export function DashboardNavbar({ user }: { user: { username: string; role: stri
                   href={item.href}
                   className={cn(
                     "flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors",
-                    isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    isActive
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   {item.title}
                 </Link>
               );
@@ -44,19 +52,16 @@ export function DashboardNavbar({ user }: { user: { username: string; role: stri
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Sembunyikan NavUser di mobile, tampilkan di desktop */}
+        <div className="flex items-center gap-3 shrink-0">
           <div className="hidden md:block">
-            <NavUser 
-              user={{ 
-                name: user.username, 
-                email: `${user.role}@usacourt.com`, 
-                avatar: "" 
-              }} 
+            <NavUser
+              user={{
+                name: user.username,
+                email: `${user.role}@usacourt.com`,
+                avatar: "",
+              }}
             />
           </div>
-
-          {/* Tombol Hamburger (Mobile) */}
           <MobileNav user={user} />
         </div>
       </div>
