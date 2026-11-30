@@ -1,14 +1,18 @@
 import { db } from '@/db';
-import { lapangan, jenisLapangan } from '@/db/schema';
+import { lapangan, jenisLapangan, lapanganGallery } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 export async function getLapangan() {
-  return await db.select({
+  const lapanganList = await db.select({
     id: lapangan.id,
     nama: lapangan.nama,
     jenis_id: lapangan.jenis_id,
     jenis_nama: jenisLapangan.nama,
     gambar: lapangan.gambar,
+    alamat: lapangan.alamat,
+    latitude: lapangan.latitude,
+    longitude: lapangan.longitude,
+    fasilitas: lapangan.fasilitas,
     jam_buka: lapangan.jam_buka,
     jam_tutup: lapangan.jam_tutup,
     jam_mulai_lampu: lapangan.jam_mulai_lampu,
@@ -16,6 +20,13 @@ export async function getLapangan() {
   })
   .from(lapangan)
   .leftJoin(jenisLapangan, eq(lapangan.jenis_id, jenisLapangan.id));
+
+  const galleries = await db.select().from(lapanganGallery);
+
+  return lapanganList.map((lap) => ({
+    ...lap,
+    gallery: galleries.filter((g) => g.lapangan_id === lap.id),
+  }));
 }
 
 export async function getAllLapanganAktif() {

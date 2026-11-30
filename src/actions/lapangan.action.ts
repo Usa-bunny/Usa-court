@@ -20,26 +20,6 @@ function parseFacilities(fasilitasStr: string) {
   return arr.length > 0 ? arr : null;
 }
 
-export async function addGalleryAction(lapanganId: number, formData: FormData): Promise<ActionResponse<null>> {
-  try {
-    const files = formData.getAll('gallery') as File[];
-    if (!files || files.length === 0) return { success: false, error: 'Pilih gambar terlebih dahulu.' };
-    
-    for (const file of files) {
-      if (file.size > 0) {
-        const url = await uploadImage(file);
-        await db.insert(lapanganGallery).values({ lapangan_id: lapanganId, url });
-      }
-    }
-    revalidatePath('/kelola-lapangan');
-    revalidatePath(`/lapangan/${lapanganId}`);
-    return { success: true, data: null };
-  } catch (error) {
-    console.error("=== ADD GALLERY ERROR ===", error);
-    return { success: false, error: 'Gagal mengunggah galeri.' };
-  }
-}
-
 export async function createUlasanAction(data: { lapangan_id: number, rating: number, komentar: string }): Promise<ActionResponse<null>> {
   try {
     const user = await getSessionUser();
@@ -67,6 +47,53 @@ export async function createUlasanAction(data: { lapangan_id: number, rating: nu
   }
 }
 
+export async function updateLapanganGalleryAction(lapanganId: number, formData: FormData): Promise<ActionResponse<null>> {
+  try {
+    const mainImage = formData.get('gambar_utama') as File;
+    const newGalleryFiles = formData.getAll('gallery_baru') as File[];
+    const deletedUrlsRaw = formData.getAll('gallery_dihapus') as string[];
+    
+    const [lap] = await db.select().from(lapangan).where(eq(lapangan.id, lapanganId));
+    if (!lap) return { success: false, error: 'Lapangan tidak ditemukan' };
+
+    if (mainImage && mainImage.size > 0) {
+      const newMainUrl = await uploadImage(mainImage);
+      if (lap.gambar) await deleteImage(lap.gambar);
+      await db.update(lapangan).set({ gambar: newMainUrl }).where(eq(lapangan.id, lapanganId));
+    }
+
+    const validNewFiles = newGalleryFiles.filter(f => f.size > 0);
+    
+    const existingGallery = await db.select().from(lapanganGallery).where(eq(lapanganGallery.lapangan_id, lapanganId));
+    const currentTotal = existingGallery.length - deletedUrlsRaw.length;
+    
+    if (currentTotal + validNewFiles.length > 10) {
+      return { success: false, error: 'Maksimal 10 foto galeri per lapangan.' };
+    }
+
+    if (deletedUrlsRaw.length > 0) {
+      const toDelete = existingGallery.filter(g => deletedUrlsRaw.includes(g.url));
+      
+      for (const item of toDelete) {
+        await deleteImage(item.url);
+        await db.delete(lapanganGallery).where(eq(lapanganGallery.id, item.id));
+      }
+    }
+
+    for (const file of validNewFiles) {
+      const url = await uploadImage(file);
+      await db.insert(lapanganGallery).values({ lapangan_id: lapanganId, url });
+    }
+
+    revalidatePath('/kelola-lapangan');
+    revalidatePath(`/lapangan/${lapanganId}`);
+    return { success: true, data: null };
+  } catch (error: any) {
+    console.error("=== UPDATE GALLERY ERROR ===", error);
+    return { success: false, error: error.message || 'Gagal memperbarui galeri.' };
+  }
+}
+
 export async function createLapanganAction(formData: FormData): Promise<ActionResponse<null>> {
   try {
     const nama = formData.get('nama') as string;
@@ -74,18 +101,13 @@ export async function createLapanganAction(formData: FormData): Promise<ActionRe
     const jam_buka = formatTime(formData.get('jam_buka') as string);
     const jam_tutup = formatTime(formData.get('jam_tutup') as string);
     const jam_mulai_lampu = formatTime(formData.get('jam_mulai_lampu') as string);
-    const file = formData.get('gambar') as File;
     const alamat = (formData.get('alamat') as string) || null;
     const latitude = (formData.get('latitude') as string) || null;
     const longitude = (formData.get('longitude') as string) || null;
     const fasilitas = parseFacilities(formData.get('fasilitas') as string);
 
-    if (!file || file.size === 0) return { success: false, error: 'Gambar wajib diunggah.' };
-
-    const gambarUrl = await uploadImage(file);
-
     await createLapangan({
-      nama, jenis_id, gambar: gambarUrl, jam_buka, jam_tutup, jam_mulai_lampu, status: 'aktif', alamat, latitude, longitude, fasilitas,
+      nama, jenis_id, gambar: null, jam_buka, jam_tutup, jam_mulai_lampu, status: 'aktif', alamat, latitude, longitude, fasilitas,
     });
 
     revalidatePath('/kelola-lapangan');
@@ -103,22 +125,13 @@ export async function updateLapanganAction(id: number, formData: FormData): Prom
     const jam_buka = formatTime(formData.get('jam_buka') as string);
     const jam_tutup = formatTime(formData.get('jam_tutup') as string);
     const jam_mulai_lampu = formatTime(formData.get('jam_mulai_lampu') as string);
-    const file = formData.get('gambar') as File;
-    const gambar_lama = formData.get('gambar_lama') as string;
     const alamat = (formData.get('alamat') as string) || null;
     const latitude = (formData.get('latitude') as string) || null;
     const longitude = (formData.get('longitude') as string) || null;
     const fasilitas = parseFacilities(formData.get('fasilitas') as string);
 
-    let gambarUrl = gambar_lama;
-
-    if (file && file.size > 0) {
-      gambarUrl = await uploadImage(file);
-      if (gambar_lama) await deleteImage(gambar_lama);
-    }
-
     await updateLapangan(id, {
-      nama, jenis_id, gambar: gambarUrl, jam_buka, jam_tutup, jam_mulai_lampu, alamat, latitude, longitude, fasilitas,
+      nama, jenis_id, jam_buka, jam_tutup, jam_mulai_lampu, alamat, latitude, longitude, fasilitas,
     });
 
     revalidatePath('/kelola-lapangan');
@@ -133,6 +146,11 @@ export async function deleteLapanganAction(id: number): Promise<ActionResponse<n
   try {
     const [lap] = await db.select().from(lapangan).where(eq(lapangan.id, id));
     if (lap && lap.gambar) await deleteImage(lap.gambar);
+
+    const gallery = await db.select().from(lapanganGallery).where(eq(lapanganGallery.lapangan_id, id));
+    for (const img of gallery) {
+      await deleteImage(img.url);
+    }
 
     await deleteLapangan(id);
     revalidatePath('/kelola-lapangan');

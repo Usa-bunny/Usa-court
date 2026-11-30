@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Plus, Trash2, ImageIcon, Edit, Images } from 'lucide-react';
 import { toast } from 'sonner';
-import { addGalleryAction } from '@/actions/lapangan.action';
+import { GalleryDialog } from '@/components/admin/gallery-dialog';
 
 const LocationPicker = dynamic(() => import('@/components/shared/location-picker'), { 
   ssr: false,
@@ -29,8 +29,7 @@ export default function KelolaLapanganPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [editData, setEditData] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [galleryLapanganId, setGalleryLapanganId] = useState<number | null>(null);
-  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
+  const [activeGalleryLapangan, setActiveGalleryLapangan] = useState<any>(null);
   const [jenisId, setJenisId] = useState<string>('');
 
   const { data: resLapangan, isLoading } = useLapangan();
@@ -51,9 +50,6 @@ export default function KelolaLapanganPage() {
     formData.append('jenis_id', jenisId);
     
     if (editId) {
-      if (editData?.gambar) {
-        formData.append('gambar_lama', editData.gambar);
-      }
       updateLapangan({ id: editId, formData }, {
         onSuccess: (res) => {
           if (res.success) {
@@ -71,25 +67,10 @@ export default function KelolaLapanganPage() {
           if (res.success) {
             setIsFormOpen(false);
             setJenisId('');
-            toast.success('Lapangan berhasil ditambahkan!');
+            toast.success('Lapangan berhasil ditambahkan! Silakan atur galeri foto.');
           } else toast.error(res.error);
         }
       });
-    }
-  };
-
-  const handleGalleryUpload = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!galleryLapanganId) return;
-    setIsUploadingGallery(true);
-    const formData = new FormData(e.currentTarget);
-    const res = await addGalleryAction(galleryLapanganId, formData);
-    setIsUploadingGallery(false);
-    if (res.success) {
-      toast.success('Galeri berhasil diunggah');
-      setIsGalleryOpen(false);
-    } else {
-      toast.error(res.error);
     }
   };
 
@@ -181,42 +162,28 @@ export default function KelolaLapanganPage() {
               <Label>Lokasi di Peta</Label>
               <LocationPicker initialLat={editData?.latitude} initialLng={editData?.longitude} />
             </div>
-
-            <div className="space-y-2">
-              <Label>Gambar Utama {editId && <span className="text-muted-foreground text-xs">(Biarkan kosong jika tidak diubah)</span>}</Label>
-              <Input type="file" name="gambar" accept="image/*" required={!editId} />
-              {editData?.gambar && <p className="text-xs text-muted-foreground mt-1">Gambar saat ini tersimpan.</p>}
-            </div>
             
             <Button type="submit" className="w-full" disabled={isCreating || isUpdating}>
-              {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan Lapangan'}
+              {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan Data Lapangan'}
             </Button>
+            <p className="text-xs text-center text-muted-foreground mt-2">
+              Untuk mengatur gambar utama dan galeri, silakan gunakan tombol <strong>Galeri</strong> di tabel setelah data ini disimpan.
+            </p>
           </form>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isGalleryOpen} onOpenChange={setIsGalleryOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Upload Galeri Foto</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleGalleryUpload} className="space-y-4 pt-4">
-            <div className="space-y-2">
-              <Label>Pilih Beberapa Foto (Bisa lebih dari 1)</Label>
-              <Input type="file" name="gallery" accept="image/*" multiple required />
-            </div>
-            <Button type="submit" className="w-full" disabled={isUploadingGallery}>
-              {isUploadingGallery ? 'Mengunggah...' : 'Unggah Galeri'}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <GalleryDialog 
+        isOpen={isGalleryOpen}
+        onOpenChange={setIsGalleryOpen}
+        lapangan={activeGalleryLapangan}
+      />
 
       <ConfirmDialog
         isOpen={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         title="Hapus Lapangan?"
-        description="Tindakan ini tidak dapat dibatalkan. Data jadwal dan ulasan terkait mungkin akan terdampak."
+        description="Tindakan ini tidak dapat dibatalkan. Data jadwal, galeri, dan ulasan terkait akan ikut terhapus."
         onConfirm={handleDelete}
         isPending={isDeleting}
       />
@@ -225,7 +192,7 @@ export default function KelolaLapanganPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Gambar</TableHead>
+              <TableHead>Gambar Utama</TableHead>
               <TableHead>Nama / Jenis</TableHead>
               <TableHead>Operasional</TableHead>
               <TableHead>Status</TableHead>
@@ -238,7 +205,7 @@ export default function KelolaLapanganPage() {
             ) : lapanganList?.length === 0 ? (
               <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Belum ada lapangan.</TableCell></TableRow>
             ) : (
-              lapanganList?.map((item) => (
+              lapanganList?.map((item: any) => (
                 <TableRow key={item.id}>
                   <TableCell>
                     {item.gambar ? (
@@ -249,7 +216,7 @@ export default function KelolaLapanganPage() {
                   </TableCell>
                   <TableCell>
                     <p className="font-semibold">{item.nama}</p>
-                    <p className="text-sm text-muted-foreground">{item.jenis_nama}</p>
+                    <p className="text-sm text-muted-foreground">{item.jenis?.nama}</p>
                   </TableCell>
                   <TableCell>{item.jam_buka.substring(0,5)} - {item.jam_tutup.substring(0,5)}</TableCell>
                   <TableCell>
@@ -258,7 +225,7 @@ export default function KelolaLapanganPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button size="sm" variant="outline" onClick={() => { setGalleryLapanganId(item.id); setIsGalleryOpen(true); }}>
+                    <Button size="sm" variant="outline" onClick={() => { setActiveGalleryLapangan(item); setIsGalleryOpen(true); }}>
                       <Images className="w-4 h-4" />
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => openEdit(item)}>
