@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useLapangan, useCreateLapangan, useUpdateLapangan, useDeleteLapangan } from '@/hooks/use-lapangan';
 import { useJenisWithCount } from '@/hooks/use-jenis-lapangan';
 import { PageHeader } from '@/components/shared/page-header';
@@ -10,10 +11,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Plus, Trash2, ImageIcon, Edit } from 'lucide-react';
 import { toast } from 'sonner';
+
+const LocationPicker = dynamic(() => import('@/components/shared/location-picker'), { 
+  ssr: false,
+  loading: () => <div className="h-62.5 w-full bg-muted animate-pulse rounded-lg border" />
+});
 
 export default function KelolaLapanganPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -104,7 +110,7 @@ export default function KelolaLapanganPage() {
       </PageHeader>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-125">
+        <DialogContent className="sm:max-w-150 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editId ? 'Edit Lapangan' : 'Tambah Lapangan Baru'}</DialogTitle>
           </DialogHeader>
@@ -113,6 +119,7 @@ export default function KelolaLapanganPage() {
               <Label>Nama Lapangan</Label>
               <Input name="nama" defaultValue={editData?.nama} placeholder="Contoh: Futsal B" required />
             </div>
+            
             <div className="space-y-2">
               <Label>Jenis Lapangan</Label>
               <Select value={jenisId} onValueChange={(val) => setJenisId(val || '')} required>
@@ -124,25 +131,44 @@ export default function KelolaLapanganPage() {
                 </SelectContent>
               </Select>
             </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Jam Buka</Label>
-                <Input type="time" name="jam_buka" defaultValue={editData?.jam_buka || "08:00"} required />
+                <Input type="time" name="jam_buka" defaultValue={editData?.jam_buka?.substring(0,5) || "08:00"} required />
               </div>
               <div className="space-y-2">
                 <Label>Jam Tutup</Label>
-                <Input type="time" name="jam_tutup" defaultValue={editData?.jam_tutup || "22:00"} required />
+                <Input type="time" name="jam_tutup" defaultValue={editData?.jam_tutup?.substring(0,5) || "22:00"} required />
               </div>
             </div>
+
             <div className="space-y-2">
               <Label>Jam Mulai Lampu (Malam)</Label>
-              <Input type="time" name="jam_mulai_lampu" defaultValue={editData?.jam_mulai_lampu || "17:00"} required />
+              <Input type="time" name="jam_mulai_lampu" defaultValue={editData?.jam_mulai_lampu?.substring(0,5) || "17:00"} required />
             </div>
+
+            <div className="space-y-2">
+              <Label>Alamat Lengkap (Opsional)</Label>
+              <Input name="alamat" defaultValue={editData?.alamat} placeholder="Jl. Raya Malang No. 1" />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Fasilitas (Opsional)</Label>
+              <Input name="fasilitas" defaultValue={editData?.fasilitas?.join(', ')} placeholder="Pisahkan dengan koma. Contoh: Parkir, Toilet, Kantin" />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Lokasi di Peta</Label>
+              <LocationPicker initialLat={editData?.latitude} initialLng={editData?.longitude} />
+            </div>
+
             <div className="space-y-2">
               <Label>Gambar Lapangan {editId && <span className="text-muted-foreground text-xs">(Biarkan kosong jika tidak diubah)</span>}</Label>
               <Input type="file" name="gambar" accept="image/*" required={!editId} />
-              {editData?.gambar && <p className="text-xs text-muted-foreground mt-1">Gambar saat ini: {editData.gambar.substring(0, 50)}...</p>}
+              {editData?.gambar && <p className="text-xs text-muted-foreground mt-1">Gambar saat ini tersimpan.</p>}
             </div>
+            
             <Button type="submit" className="w-full" disabled={isCreating || isUpdating}>
               {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan Lapangan'}
             </Button>
@@ -166,16 +192,15 @@ export default function KelolaLapanganPage() {
               <TableHead>Gambar</TableHead>
               <TableHead>Nama / Jenis</TableHead>
               <TableHead>Operasional</TableHead>
-              <TableHead>Lampu Mulai</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 animate-pulse">Memuat data...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={5} className="text-center py-8 animate-pulse">Memuat data...</TableCell></TableRow>
             ) : lapanganList?.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Belum ada lapangan.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Belum ada lapangan.</TableCell></TableRow>
             ) : (
               lapanganList?.map((item) => (
                 <TableRow key={item.id}>
@@ -191,7 +216,6 @@ export default function KelolaLapanganPage() {
                     <p className="text-sm text-muted-foreground">{item.jenis_nama}</p>
                   </TableCell>
                   <TableCell>{item.jam_buka.substring(0,5)} - {item.jam_tutup.substring(0,5)}</TableCell>
-                  <TableCell>{item.jam_mulai_lampu.substring(0,5)}</TableCell>
                   <TableCell>
                     <Badge variant={item.status === 'aktif' ? 'default' : 'secondary'} className="capitalize">
                       {item.status}

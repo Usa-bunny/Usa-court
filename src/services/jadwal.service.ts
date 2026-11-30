@@ -8,6 +8,10 @@ export async function getDetailLapangan(lapangan_id: number) {
     nama: lapangan.nama,
     jenis: jenisLapangan.nama,
     gambar: lapangan.gambar,
+    alamat: lapangan.alamat,
+    latitude: lapangan.latitude,
+    longitude: lapangan.longitude,
+    fasilitas: lapangan.fasilitas,
     jam_buka: lapangan.jam_buka,
     jam_tutup: lapangan.jam_tutup,
     jam_mulai_lampu: lapangan.jam_mulai_lampu,
@@ -15,6 +19,8 @@ export async function getDetailLapangan(lapangan_id: number) {
   .from(lapangan)
   .innerJoin(jenisLapangan, eq(lapangan.jenis_id, jenisLapangan.id))
   .where(eq(lapangan.id, lapangan_id));
+
+  if (!data) return null;
 
   const tarifLapangan = await db.select().from(tarif).where(eq(tarif.lapangan_id, lapangan_id));
   return { ...data, tarif: tarifLapangan };

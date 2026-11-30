@@ -13,6 +13,12 @@ function formatTime(timeStr: string) {
   return timeStr.length === 5 ? `${timeStr}:00` : timeStr;
 }
 
+function parseFacilities(fasilitasStr: string) {
+  if (!fasilitasStr) return null;
+  const arr = fasilitasStr.split(',').map(f => f.trim()).filter(Boolean);
+  return arr.length > 0 ? arr : null;
+}
+
 export async function createLapanganAction(formData: FormData): Promise<ActionResponse<null>> {
   try {
     const nama = formData.get('nama') as string;
@@ -22,6 +28,11 @@ export async function createLapanganAction(formData: FormData): Promise<ActionRe
     const jam_mulai_lampu = formatTime(formData.get('jam_mulai_lampu') as string);
     const file = formData.get('gambar') as File;
 
+    const alamat = (formData.get('alamat') as string) || null;
+    const latitude = (formData.get('latitude') as string) || null;
+    const longitude = (formData.get('longitude') as string) || null;
+    const fasilitas = parseFacilities(formData.get('fasilitas') as string);
+
     if (!file || file.size === 0) {
       return { success: false, error: 'Gambar wajib diunggah.' };
     }
@@ -29,7 +40,17 @@ export async function createLapanganAction(formData: FormData): Promise<ActionRe
     const gambarUrl = await uploadImage(file);
 
     await createLapangan({
-      nama, jenis_id, gambar: gambarUrl, jam_buka, jam_tutup, jam_mulai_lampu, status: 'aktif',
+      nama, 
+      jenis_id, 
+      gambar: gambarUrl, 
+      jam_buka, 
+      jam_tutup, 
+      jam_mulai_lampu, 
+      status: 'aktif',
+      alamat,
+      latitude,
+      longitude,
+      fasilitas,
     });
 
     revalidatePath('/kelola-lapangan');
@@ -50,6 +71,11 @@ export async function updateLapanganAction(id: number, formData: FormData): Prom
     const file = formData.get('gambar') as File;
     const gambar_lama = formData.get('gambar_lama') as string;
 
+    const alamat = (formData.get('alamat') as string) || null;
+    const latitude = (formData.get('latitude') as string) || null;
+    const longitude = (formData.get('longitude') as string) || null;
+    const fasilitas = parseFacilities(formData.get('fasilitas') as string);
+
     let gambarUrl = gambar_lama;
 
     if (file && file.size > 0) {
@@ -60,7 +86,16 @@ export async function updateLapanganAction(id: number, formData: FormData): Prom
     }
 
     await updateLapangan(id, {
-      nama, jenis_id, gambar: gambarUrl, jam_buka, jam_tutup, jam_mulai_lampu
+      nama, 
+      jenis_id, 
+      gambar: gambarUrl, 
+      jam_buka, 
+      jam_tutup, 
+      jam_mulai_lampu,
+      alamat,
+      latitude,
+      longitude,
+      fasilitas,
     });
 
     revalidatePath('/kelola-lapangan');
@@ -68,24 +103,6 @@ export async function updateLapanganAction(id: number, formData: FormData): Prom
   } catch (error: any) {
     console.error("=== UPDATE LAPANGAN FATAL ERROR ===", error);
     return { success: false, error: error.message || 'Gagal mengubah lapangan.' };
-  }
-}
-
-export async function getLapanganAction() {
-  try {
-    const data = await getLapangan();
-    return { success: true, data };
-  } catch {
-    return { success: false, error: 'Gagal mengambil data lapangan' };
-  }
-}
-
-export async function getAllLapanganAktifAction() {
-  try {
-    const data = await getAllLapanganAktif();
-    return { success: true, data };
-  } catch {
-    return { success: false, error: 'Gagal mengambil data lapangan aktif' };
   }
 }
 
@@ -106,5 +123,23 @@ export async function deleteLapanganAction(id: number): Promise<ActionResponse<n
       return { success: false, error: 'Lapangan tidak bisa dihapus karena sudah memiliki riwayat booking.' };
     }
     return { success: false, error: 'Gagal menghapus lapangan.' };
+  }
+}
+
+export async function getLapanganAction() {
+  try {
+    const data = await getLapangan();
+    return { success: true, data };
+  } catch {
+    return { success: false, error: 'Gagal mengambil data lapangan' };
+  }
+}
+
+export async function getAllLapanganAktifAction() {
+  try {
+    const data = await getAllLapanganAktif();
+    return { success: true, data };
+  } catch {
+    return { success: false, error: 'Gagal mengambil data lapangan aktif' };
   }
 }
